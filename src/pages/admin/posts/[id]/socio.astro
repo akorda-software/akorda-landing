@@ -3,6 +3,7 @@ import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import { getPost } from '../../../../lib/server/posts';
 import { getCampaignForPost } from '../../../../lib/server/campaigns';
 import { categoryLabel, formatDate, issueLabel } from '../../../../lib/site';
+import { config } from '../../../../lib/server/config';
 
 export const prerender = false;
 
@@ -36,12 +37,66 @@ const mail = !c
 
   <p class="m-note">
     Este texto lo escribe y lo publica {post.author_name} desde su web: cualquier cambio, programación o
-    retirada se hace allí y llega aquí solo. Si hay que parar un envío en una emergencia, se puede cancelar
-    desde el escritorio.
+    retirada se hace allí y llega aquí solo. Desde aquí se puede revisar el correo, mandarse una prueba
+    y, en una emergencia, parar el envío.
   </p>
+
+  <section class="m-actions" data-post={post.id} data-campaign={c?.id ?? ''}>
+    <a class="a-btn" href={`/admin/posts/${post.id}/email`} target="_blank" rel="noopener">Ver email ↗</a>
+    <form class="m-test" data-test>
+      <input class="a-input" type="email" name="to" required value={config.admin.email} placeholder="tu@correo" aria-label="Enviar la prueba a" />
+      <button class="a-btn" type="submit">Enviarme una prueba</button>
+    </form>
+    {c && ['scheduled', 'sending'].includes(c.status) && (
+      <button class="a-btn a-btn--danger" type="button" data-op="cancel">{c.status === 'sending' ? 'Detener el envío' : 'Cancelar el envío'}</button>
+    )}
+    {c?.status === 'failed' && <button class="a-btn" type="button" data-op="retry">Reintentar los fallidos</button>}
+  </section>
 
   <article class="prose m-body" set:html={post.body_html} />
 </AdminLayout>
+
+<script>
+  const box = document.querySelector<HTMLElement>('.m-actions');
+  const toast = (window as any).toast as (m: string, k?: 'ok' | 'error') => void;
+  const api = async (action: string, body: unknown) => {
+    const res = await fetch(`/admin/api/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || `Error ${res.status}`);
+    return json;
+  };
+  box?.querySelector<HTMLFormElement>('[data-test]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
+    const button = form.querySelector('button')!;
+    button.disabled = true;
+    try {
+      const res = await api('send-test', { id: Number(box.dataset.post), to: new FormData(form).get('to') });
+      toast(`Prueba enviada a ${res.to}`);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+  box?.querySelectorAll<HTMLButtonElement>('[data-op]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      if (b.dataset.op === 'cancel' && b.dataset.armed !== '1') {
+        b.dataset.armed = '1';
+        b.textContent = '¿Seguro? Pulsa otra vez';
+        return;
+      }
+      b.disabled = true;
+      try {
+        await api('campaign', { id: Number(box.dataset.campaign), op: b.dataset.op });
+        location.reload();
+      } catch (err) {
+        toast((err as Error).message, 'error');
+        b.disabled = false;
+      }
+    }),
+  );
+</script>
 
 <style>
   .m-head { margin-top: 20px; }
@@ -65,5 +120,14 @@ const mail = !c
     color: var(--accent-text);
     font-size: 0.92rem;
   }
+  .m-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .m-test { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 22rem; }
+  .m-test .a-input { flex: 1 1 12rem; min-width: 0; }
   .m-body { margin-top: 36px; max-width: 42rem; }
 </style>

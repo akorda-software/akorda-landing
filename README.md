@@ -6,6 +6,8 @@ Web de [akorda](https://akorda.es), cooperativa de software de Valencia, y su ne
 - Blog `/blog`: índice de los textos de los socios (enlazan al original) y de los propios.
 - Newsletter `/newsletter`: una sola lista con doble confirmación; se escribe desde
   `/admin` o desde las webs de los socios por la [API de socios](docs/socios-api.md).
+  Los textos de los socios se editan en su web; en `/admin` se pueden revisar, mandarse una
+  prueba (`ADMIN_EMAIL` por defecto) y cancelar o detener su envío.
 
 ```sh
 cp .env.example .env
