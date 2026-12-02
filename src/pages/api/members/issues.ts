@@ -4,6 +4,7 @@ import { tx } from '../../../lib/server/db';
 import { memberFromRequest, parseIssue, REF_RE, type Member } from '../../../lib/server/members';
 import * as posts from '../../../lib/server/posts';
 import { boundedBody } from '../../../lib/server/request-body';
+import { stats } from '../../../lib/server/subscribers';
 
 export const prerender = false;
 
@@ -28,12 +29,16 @@ function authed(request: Request): Member | Response {
 
 
 function status(post: posts.Post | undefined) {
-  if (!post) return { ok: true, post: null, campaign: null };
+  if (!post) return { ok: true, post: null, campaign: null, subscribers: stats().active };
   const c = getCampaignForPost(post.id);
   return {
     ok: true,
     post: { id: post.id, slug: post.slug, status: post.status, published_at: post.published_at, issue_number: post.issue_number, url: posts.postUrl(post) },
-    campaign: c ? { status: c.status, scheduled_at: c.scheduled_at, total: c.total, sent: c.sent_count, failed: c.failed_count } : null,
+    campaign: c
+      ? { status: c.status, scheduled_at: c.scheduled_at, started_at: c.started_at, total: c.total, sent: c.sent_count, failed: c.failed_count,
+          subject: c.subject, preheader: c.preheader, last_error: c.last_error }
+      : null,
+    subscribers: stats().active,
   };
 }
 
@@ -98,7 +103,7 @@ export const DELETE: APIRoute = ({ request, url }) => {
   const ref = url.searchParams.get('ref') ?? '';
   if (!REF_RE.test(ref)) return json({ ok: false, error: 'Referencia no válida.' }, 400);
   const post = posts.getByMemberRef(member.slug, ref);
-  if (!post) return json({ ok: true, post: null, campaign: null });
+  if (!post) return json(status(undefined));
   return tx(() => {
     const c = getCampaignForPost(post.id);
     if (c?.status === 'sending') return json({ ok: false, error: 'Se está enviando ahora mismo.' }, 409);

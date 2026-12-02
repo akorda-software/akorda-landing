@@ -80,7 +80,9 @@ Respuesta común:
 ```json
 { "ok": true,
   "post": { "id": 3, "slug": "…", "status": "published", "published_at": "…", "issue_number": 3, "url": "https://…" },
-  "campaign": { "status": "scheduled", "scheduled_at": "…", "total": 0, "sent": 0, "failed": 0 } }
+  "campaign": { "status": "scheduled", "scheduled_at": "…", "started_at": null, "total": 0, "sent": 0, "failed": 0,
+                "subject": "…", "preheader": "…", "last_error": null },
+  "subscribers": 42 }   // suscriptores confirmados de la lista de akorda
 ```
 
 ## Garantías que no se tocan
