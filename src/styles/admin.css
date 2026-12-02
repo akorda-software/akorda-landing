@@ -1,0 +1,445 @@
+/* Base del panel /admin (sin Tailwind). Colores y tipografías: tokens.css. */
+@import './tokens.css';
+@import './prose.css';
+
+/* ---------- Base ---------- */
+
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scrollbar-color: var(--line-strong) var(--paper);
+}
+
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  font-optical-sizing: auto;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+main {
+  flex: 1;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-xs);
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.akorda {
+  color: var(--akorda);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+a.akorda {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in srgb, var(--akorda) 65%, transparent);
+  transition: text-decoration-color 0.15s ease;
+}
+
+a.akorda:hover {
+  text-decoration-color: var(--akorda);
+}
+
+/* ---------- Botones y enlaces ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.82em 1.3em;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--solid {
+  background: var(--ink);
+  color: var(--on-ink);
+  border: 1.5px solid var(--ink);
+}
+
+.btn--solid:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--ghost {
+  border: 1.5px solid var(--line-strong);
+  color: var(--ink);
+  background: transparent;
+}
+
+.btn--ghost:hover {
+  border-color: var(--ink);
+  background: var(--paper-raised);
+}
+
+.link {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+  transition: text-decoration-thickness 0.15s ease, color 0.15s ease;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- Cabeceras de sección ---------- */
+
+.section {
+  padding-top: clamp(64px, 9vw, 120px);
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 8px;
+}
+
+.section-head h2 {
+  font-size: clamp(1.65rem, 3.6vw, 2.55rem);
+  letter-spacing: -0.03em;
+}
+
+.section-head .link {
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+/* ---------- Cabecera de página interior ---------- */
+
+.page-head {
+  padding: clamp(112px, 14vw, 164px) 0 clamp(36px, 5vw, 56px);
+}
+
+.page-head h1 {
+  font-size: clamp(2.4rem, 6.8vw, 4.9rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  max-width: 16ch;
+}
+
+.page-head p {
+  margin-top: 22px;
+  max-width: 38rem;
+  font-size: clamp(1.15rem, 2vw, 1.3rem);
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+/* ---------- Lista de posts (home, blog, categorías) ---------- */
+
+.post-list {
+  list-style: none;
+}
+
+.post-row {
+  border-bottom: 1px solid var(--line);
+}
+
+.post-row a {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 8px 32px;
+  padding: 28px 0;
+  align-items: baseline;
+  transition: background-color 0.18s ease;
+}
+
+.post-row time {
+  color: var(--ink-faint);
+}
+
+.post-row__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.post-row__issue {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.post-row__issue:empty {
+  display: none;
+}
+
+.len {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.len__bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+}
+
+.len__bar i {
+  display: block;
+  width: 5px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.len__bar i.on {
+  background: var(--accent);
+}
+
+.post-row h3 {
+  font-size: clamp(1.3rem, 2.3vw, 1.72rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  transition: color 0.18s ease;
+}
+
+.post-row p {
+  grid-column: 2;
+  max-width: 62ch;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.post-row .post-row__meta {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 4px;
+  color: var(--ink-faint);
+}
+
+.post-row__cat {
+  color: var(--ink-soft);
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--paper-raised);
+  font-size: 0.74rem;
+}
+
+/* Aviso de idioma: los textos están en castellano, la página no. */
+.lang-note {
+  max-width: 40rem;
+  margin-top: 18px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+/* «In Spanish»: el texto está en otro idioma que la página. */
+.post-row__lang {
+  color: var(--accent-text);
+  font-size: 0.74rem;
+}
+
+.post-row a:hover h3 {
+  color: var(--accent-text);
+}
+
+@media (max-width: 680px) {
+  .post-row a {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 24px 0;
+  }
+
+  .post-row p,
+  .post-row .post-row__meta {
+    grid-column: 1;
+  }
+
+  .post-row__aside {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+/* ---------- Páginas legales ---------- */
+
+.legal {
+  padding: clamp(112px, 14vw, 160px) 0 96px;
+}
+
+.legal__container {
+  max-width: 66ch;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.legal__header {
+  margin-bottom: 44px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.legal__header h1 {
+  font-size: clamp(2.2rem, 5vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.legal__date {
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--ink-faint);
+}
+
+.legal__section + .legal__section {
+  margin-top: 34px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.legal__section h2 {
+  font-size: 1.32rem;
+  margin-bottom: 12px;
+}
+
+.legal__section p,
+.legal__section li {
+  font-size: 1.05rem;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+.legal__section p + p,
+.legal__section p + ul,
+.legal__section ul + p {
+  margin-top: 12px;
+}
+
+.legal__section ul {
+  padding-left: 1.25em;
+}
+
+.legal__section li + li {
+  margin-top: 0.35em;
+}
+
+.legal__section li::marker {
+  color: var(--accent);
+}
+
+.legal__section strong {
+  color: var(--ink);
+}
+
+.legal__section a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---------- Movimiento ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

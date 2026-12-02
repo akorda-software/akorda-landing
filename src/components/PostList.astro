@@ -1,0 +1,46 @@
+---
+import type { Post } from '../lib/server/posts';
+import { postUrl } from '../lib/server/posts';
+import { categoryLabel, formatDate, issueLabel } from '../lib/site';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+---
+
+<ol class="border-t border-line">
+  {posts.map((p) => {
+    const external = Boolean(p.canonical_url);
+    const host = external ? new URL(p.canonical_url!).host : '';
+    return (
+      <li class="border-b border-line">
+        <a
+          href={postUrl(p)}
+          class="group grid gap-x-10 gap-y-2 py-7 md:grid-cols-[11rem_minmax(0,1fr)_auto] md:py-9"
+          target={external ? '_blank' : undefined}
+          rel={external ? 'noopener' : undefined}
+        >
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-faint md:flex-col md:items-start md:gap-1.5">
+            <time datetime={p.published_at}>{formatDate(p.published_at!, 'short')}</time>
+            <span class="font-medium text-ink-soft">{p.author_name ?? 'akorda'}</span>
+            {external && <span class="text-accent md:hidden">{host} ↗</span>}
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-display text-2xl font-semibold leading-tight tracking-tight text-ink transition-colors group-hover:text-accent md:text-[1.75rem]">
+              {p.title}
+            </h3>
+            {p.description && <p class="mt-2 max-w-2xl leading-relaxed text-ink-soft">{p.description}</p>}
+            <p class="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">
+              {[issueLabel(p.issue_number), categoryLabel(p.category), `${p.reading_minutes} min`].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+          <span class="hidden self-center text-sm font-medium text-ink-faint transition-all group-hover:translate-x-0.5 group-hover:text-accent md:block">
+            {external ? <>{host} ↗</> : '→'}
+          </span>
+        </a>
+      </li>
+    );
+  })}
+</ol>

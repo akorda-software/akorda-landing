@@ -1,0 +1,311 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import * as subs from '../../../lib/server/subscribers';
+import { requestSubscription } from '../../../lib/server/newsletter';
+import { formatDate } from '../../../lib/site';
+
+export const prerender = false;
+
+let flash = '';
+let flashKind: 'ok' | 'error' = 'ok';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action'));
+  try {
+    if (action === 'add') {
+      const res = await requestSubscription(String(form.get('email') ?? ''), null, 'admin');
+      flash = res.ok ? 'Le he enviado el correo de confirmación.' : res.error;
+      flashKind = res.ok ? 'ok' : 'error';
+    } else if (action === 'import') {
+      if (form.get('consent') !== 'on') throw new Error('Marca la casilla de consentimiento para importar.');
+      const emails = String(form.get('emails') ?? '').split(/[\s,;]+/).filter(Boolean);
+      const r = subs.importActive(emails, String(form.get('source') || 'importación'));
+      flash = `Importados ${r.added}. Omitidos ${r.skipped} (repetidos o no válidos).`;
+    } else if (action === 'unsubscribe') {
+      const s = subs.getSubscriber(Number(form.get('id')));
+      if (s) subs.unsubscribe(s, 'admin');
+      flash = 'Dado de baja.';
+    } else if (action === 'reactivate') {
+      const sub = subs.getSubscriber(Number(form.get('id')));
+      if (sub?.status !== 'unsubscribed') throw new Error('Estado no válido.');
+      await requestSubscription(sub.email, sub.name, 'admin');
+      flash = 'Se ha solicitado una nueva confirmación.';
+    } else if (action === 'delete') {
+      subs.deleteSubscriber(Number(form.get('id')));
+      flash = 'Borrado con todos sus datos.';
+    }
+  } catch (err) {
+    flash = (err as Error).message;
+    flashKind = 'error';
+  }
+}
+
+const status = Astro.url.searchParams.get('status') ?? '';
+const q = Astro.url.searchParams.get('q') ?? '';
+const page = Math.max(1, Number(Astro.url.searchParams.get('p') ?? 1));
+const perPage = 100;
+const { total, rows } = subs.listSubscribers({ status: status || undefined, q: q || undefined, limit: perPage, offset: (page - 1) * perPage });
+const s = subs.stats();
+
+const tabs = [
+  { key: '', label: 'Todos', n: s.active + s.pending + s.unsubscribed + s.bounced + s.complained },
+  { key: 'active', label: 'Activos', n: s.active },
+  { key: 'pending', label: 'Sin confirmar', n: s.pending },
+  { key: 'unsubscribed', label: 'Bajas', n: s.unsubscribed },
+  { key: 'bounced', label: 'Rebotes', n: s.bounced },
+  { key: 'complained', label: 'Spam', n: s.complained },
+];
+
+const tone: Record<string, string> = { active: 'ok', pending: 'warn', unsubscribed: 'muted', bounced: 'bad', complained: 'bad' };
+const label: Record<string, string> = { active: 'Activo', pending: 'Sin confirmar', unsubscribed: 'Baja', bounced: 'Rebote', complained: 'Spam' };
+const qs = (o: Record<string, string | number>) => '?' + new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '' && v !== 1).map(([k, v]) => [k, String(v)])).toString();
+---
+
+<AdminLayout title="Suscriptores">
+  <header class="head">
+    <div>
+      <h1 class="a-title">Suscriptores</h1>
+      <p class="a-sub">{s.active} activos. Solo reciben la newsletter quienes confirmaron su email.</p>
+    </div>
+    <a class="a-btn" href="/admin/subscribers/export.csv">Exportar CSV</a>
+  </header>
+
+  {flash && <p class="flash" data-kind={flashKind} role="status">{flash}</p>}
+
+  <nav class="tabs">
+    {tabs.map((t) => (
+      <a href={qs({ status: t.key, q })} aria-current={status === t.key ? 'page' : undefined}>
+        {t.label} <span class="mono">{t.n}</span>
+      </a>
+    ))}
+  </nav>
+
+  <form class="search" method="get">
+    {status && <input type="hidden" name="status" value={status} />}
+    <input class="a-input" type="search" name="q" value={q} placeholder="Buscar por email o nombre" />
+  </form>
+
+  {rows.length === 0 ? (
+    <p class="a-empty">{q ? 'Nadie coincide con la búsqueda.' : 'Aún no hay nadie aquí.'}</p>
+  ) : (
+    <div class="table-scroll">
+      <table class="a-table">
+        <thead><tr><th>Email</th><th>Estado</th><th>Alta</th><th>Origen</th><th></th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr>
+              <td>
+                <span class="email">{r.email}</span>
+                {r.name && <div class="sub mono">{r.name}</div>}
+                {r.note && <div class="sub mono">{r.note}</div>}
+              </td>
+              <td><span class="a-pill" data-tone={tone[r.status]}>{label[r.status]}</span></td>
+              <td class="num">{formatDate(r.confirmed_at ?? r.created_at, 'short')}</td>
+              <td class="num">{r.source ?? '—'}</td>
+              <td class="row-actions">
+                <a class="a-btn" href={`/admin/subscribers/${r.id}.json`}>Exportar datos</a>
+                {r.status === 'active' || r.status === 'pending' ? (
+                  <form method="post"><input type="hidden" name="action" value="unsubscribe" /><input type="hidden" name="id" value={r.id} /><button class="a-btn">Dar de baja</button></form>
+                ) : r.status === 'unsubscribed' ? (
+                  <form method="post"><input type="hidden" name="action" value="reactivate" /><input type="hidden" name="id" value={r.id} /><button class="a-btn" title="Solo si te lo ha pedido expresamente">Pedir confirmación</button></form>
+                ) : null}
+                <form method="post" class="del"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value={r.id} /><button class="a-btn a-btn--danger" title="Borra todos sus datos (derecho de supresión)">Borrar</button></form>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+
+  {total > perPage && (
+    <nav class="pager">
+      {page > 1 && <a class="a-btn" href={qs({ status, q, p: page - 1 })}>← Anteriores</a>}
+      <span class="mono">{(page - 1) * perPage + 1}–{Math.min(total, page * perPage)} de {total}</span>
+      {page * perPage < total && <a class="a-btn" href={qs({ status, q, p: page + 1 })}>Siguientes →</a>}
+    </nav>
+  )}
+
+  <div class="tools">
+    <form method="post" class="a-card tool">
+      <h2>Añadir a alguien</h2>
+      <p>Le llega el correo de confirmación, igual que si se apuntara desde la web.</p>
+      <input type="hidden" name="action" value="add" />
+      <div class="row">
+        <input class="a-input" type="email" name="email" placeholder="persona@email.com" required />
+        <button class="a-btn a-btn--solid">Invitar</button>
+      </div>
+    </form>
+
+    <form method="post" class="a-card tool">
+      <h2>Importar lista</h2>
+      <p>Para traer suscriptores que ya te dieron permiso (por ejemplo, una exportación de Substack). Entran como activos, sin correo de confirmación.</p>
+      <input type="hidden" name="action" value="import" />
+      <textarea class="a-textarea" name="emails" rows="4" placeholder="Un email por línea, o pega el CSV entero" required></textarea>
+      <div class="row">
+        <input class="a-input" name="source" placeholder="Origen (p. ej. substack)" value="substack" />
+        <button class="a-btn a-btn--solid">Importar</button>
+      </div>
+      <label class="consent"><input type="checkbox" name="consent" /> Confirmo que estas personas aceptaron recibir mis correos.</label>
+    </form>
+  </div>
+</AdminLayout>
+
+<script>
+  document.querySelectorAll<HTMLFormElement>('form.del').forEach((f) =>
+    f.addEventListener('submit', (e) => {
+      const btn = f.querySelector('button')!;
+      if (btn.dataset.armed) return;
+      e.preventDefault();
+      btn.dataset.armed = '1';
+      btn.textContent = '¿Seguro?';
+      setTimeout(() => {
+        delete btn.dataset.armed;
+        btn.textContent = 'Borrar';
+      }, 3500);
+    }),
+  );
+</script>
+
+<style>
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .flash {
+    margin-top: 20px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    color: var(--ok);
+    font-weight: 600;
+  }
+
+  .flash[data-kind='error'] {
+    background: color-mix(in srgb, var(--err) 14%, transparent);
+    color: var(--err);
+  }
+
+  .tabs {
+    margin-top: 28px;
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 10px;
+  }
+
+  .tabs a {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+  }
+
+  .tabs a .mono {
+    color: var(--ink-faint);
+    font-size: 0.72rem;
+  }
+
+  .tabs a[aria-current='page'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .tabs a[aria-current='page'] .mono {
+    color: inherit;
+    opacity: 0.7;
+  }
+
+  .search {
+    margin: 16px 0 4px;
+    max-width: 420px;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+  }
+
+  .email {
+    font-weight: 600;
+  }
+
+  .sub {
+    color: var(--ink-faint);
+    font-size: 0.72rem;
+    margin-top: 2px;
+  }
+
+  .row-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+
+  .row-actions .a-btn {
+    padding: 5px 11px;
+    font-size: 0.82rem;
+  }
+
+  .pager {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    justify-content: center;
+    margin-top: 20px;
+    color: var(--ink-faint);
+  }
+
+  .tools {
+    margin-top: 48px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  @media (max-width: 800px) {
+    .tools {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .tool {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .tool h2 {
+    font-size: 1.2rem;
+  }
+
+  .tool p {
+    font-family: var(--font-serif);
+    color: var(--ink-soft);
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  .row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .consent {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.88rem;
+    color: var(--ink-soft);
+  }
+
+  .consent input {
+    accent-color: var(--accent);
+  }
+</style>

@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import NewsletterForm from '../../components/NewsletterForm.astro';
+import { getAdjacent, getPublishedBySlug } from '../../lib/server/posts';
+import { categoryLabel, formatDate, issueLabel, lengthLabel } from '../../lib/site';
+import '../../styles/prose.css';
+
+export const prerender = false;
+
+const post = getPublishedBySlug(Astro.params.slug ?? '');
+if (!post) return new Response(null, { status: 404 });
+// Los textos de los socios viven en su web: aquí solo se enlazan.
+if (post.canonical_url) return Astro.redirect(post.canonical_url, 301);
+
+const { newer, older } = getAdjacent(post);
+const published = new Date(post.published_at!);
+const len = lengthLabel(post.reading_minutes);
+const meta = [issueLabel(post.issue_number), formatDate(published), categoryLabel(post.category), `${len.label} · ${post.reading_minutes} min`]
+  .filter(Boolean);
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
+---
+
+<BaseLayout
+  title={post.title}
+  description={post.description || post.title}
+  type="article"
+  image={post.cover_url ?? undefined}
+  publishedTime={post.published_at ?? undefined}
+>
+  <article class="mx-auto max-w-3xl px-5 pb-16 pt-32 md:px-8 md:pt-44">
+    <a href="/blog" class="text-sm font-medium text-ink-soft transition-colors hover:text-accent">← Blog</a>
+    <h1 class="mt-6 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink md:text-6xl">{post.title}</h1>
+    {post.description && <p class="mt-6 text-xl leading-relaxed text-ink-soft">{post.description}</p>}
+    <p class="mt-6 flex flex-wrap gap-x-3 gap-y-1 border-b border-line pb-6 text-sm text-ink-faint">
+      <span class="font-medium text-ink">Albert y Óscar</span>
+      {meta.map((m) => <span>· {m}</span>)}
+    </p>
+
+    {post.cover_url && (
+      <figure class="mt-10 overflow-hidden rounded-2xl border border-line">
+        <img src={post.cover_url} alt={post.cover_alt ?? ''} class="w-full" />
+      </figure>
+    )}
+
+    <div class="prose mt-10" set:html={post.body_html} />
+
+    {(newer || older) && (
+      <nav class="mt-16 grid gap-4 border-t border-line pt-8 sm:grid-cols-2" aria-label="Más textos">
+        {older && (
+          <a href={older.canonical_url ?? `/blog/${older.slug}`} class="group rounded-2xl border border-line p-5 transition-colors hover:border-accent">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">← Anterior</span>
+            <span class="mt-2 block font-display text-lg font-semibold text-ink group-hover:text-accent">{older.title}</span>
+          </a>
+        )}
+        {newer && (
+          <a href={newer.canonical_url ?? `/blog/${newer.slug}`} class="group rounded-2xl border border-line p-5 text-right transition-colors hover:border-accent sm:col-start-2">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Siguiente →</span>
+            <span class="mt-2 block font-display text-lg font-semibold text-ink group-hover:text-accent">{newer.title}</span>
+          </a>
+        )}
+      </nav>
+    )}
+  </article>
+
+  <section class="mx-auto max-w-3xl px-5 pb-24 md:px-8 md:pb-32">
+    <NewsletterForm source={`/blog/${post.slug}`} />
+  </section>
+</BaseLayout>

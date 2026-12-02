@@ -1,43 +1,16 @@
-# Astro Starter Kit: Minimal
+# akorda.es
+
+Web de [akorda](https://akorda.es), cooperativa de software de Valencia, y su newsletter.
+
+- Páginas de presentación: `src/pages/*.astro` (prerenderizadas).
+- Blog `/blog`: índice de los textos de los socios (enlazan al original) y de los propios.
+- Newsletter `/newsletter`: una sola lista con doble confirmación; se escribe desde
+  `/admin` o desde las webs de los socios por la [API de socios](docs/socios-api.md).
 
 ```sh
-bun create astro@latest -- --template minimal
+cp .env.example .env
+bun install
+bun run dev
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
-
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
-```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `bun install`             | Installs dependencies                            |
-| `bun dev`             | Starts local dev server at `localhost:4321`      |
-| `bun build`           | Build your production site to `./dist/`          |
-| `bun preview`         | Preview your build locally, before deploying     |
-| `bun astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `bun astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+Más detalle para trabajar en el repo: [AGENTS.md](AGENTS.md).

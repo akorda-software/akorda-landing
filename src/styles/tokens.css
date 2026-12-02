@@ -1,0 +1,107 @@
+/* ---------- Tokens de akorda ----------
+   Única fuente de colores, tipografías y geometría. La usan la web pública
+   (global.css, vía Tailwind), el panel (/admin) y el cuerpo de los textos
+   (prose.css). Los correos llevan una copia en src/lib/server/email/theme.ts:
+   si cambias un color aquí, cámbialo allí (lo comprueba tests/brand.test.mjs). */
+
+:root {
+  --paper: #fafbfc;
+  --paper-deep: #edf1f7;
+  --paper-raised: #ffffff;
+  --paper-recessed: #f2f5fa;
+  --ink: #0c1526;
+  --ink-soft: #42536c;
+  --ink-faint: #6b778b;
+  --line: #d9e0ec;
+  --line-strong: #c2cbdb;
+
+  --accent: #1f4fd8;
+  --accent-strong: #16389b;
+  /* Texto en color de acento sobre papel (AA). */
+  --accent-text: #1a44bd;
+  --accent-tint: #e0e8fa;
+  --on-accent: #ffffff;
+  --on-ink: var(--paper);
+  /* Alias que usa el motor del blog para los enlaces «akorda». */
+  --akorda: var(--accent);
+
+  --band: #0a1a3d;
+  --band-fg: #f5f7fc;
+  --dots: #ccd5e4;
+  --grid-line: rgb(31 79 216 / 0.09);
+  --aur-1: rgb(31 79 216 / 0.3);
+  --aur-2: rgb(56 150 255 / 0.42);
+  --aur-3: rgb(255 166 100 / 0.5);
+  --aur-4: rgb(150 125 255 / 0.38);
+  --ghost-stroke: rgb(12 21 38 / 0.1);
+
+  --ok: #1c7c48;
+  --err: #b92d1e;
+  --shadow: #0c1526;
+
+  /* Pizarra técnica para bloques de código */
+  --code-bg: #0b1324;
+  --code-head: #081020;
+  --code-line: #1c2740;
+  --code-ink: #eef2fa;
+  --code-ink-soft: #b7c0d2;
+  --code-ink-faint: #8a95aa;
+  --code-btn-bg: #101a30;
+  --code-btn-bg-hover: #16223d;
+  --code-btn-line: #26334f;
+  --code-btn-line-hover: #4a5a7d;
+  --code-ok: #53c987;
+  --code-ok-line: #2c6e49;
+
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+
+  /* Tipografías (sincronizadas con FONTS en src/lib/brand.ts) */
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Tight Variable", "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  /* El cuerpo de los textos va en la de texto (akorda no usa serifa). */
+  --font-serif: var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --gutter: clamp(18px, 4vw, 40px);
+  --max: 1160px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --scheme: light;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #060607;
+  --paper-deep: #0c0c0f;
+  --paper-raised: #111115;
+  --paper-recessed: #0a0a0d;
+  --ink: #f2f6fc;
+  --ink-soft: #bdc3d1;
+  --ink-faint: #8f95a3;
+  --line: #202027;
+  --line-strong: #30303a;
+  --accent: #6f9dff;
+  --accent-strong: #aec6ff;
+  --accent-text: #8fb3ff;
+  --accent-tint: #14161d;
+  --on-accent: #060607;
+  --band: #08080b;
+  --band-fg: #e9eef8;
+  --dots: #17171c;
+  --grid-line: rgb(160 190 255 / 0.08);
+  --aur-1: rgb(47 92 255 / 0.32);
+  --aur-2: rgb(14 165 233 / 0.2);
+  --aur-3: rgb(124 58 237 / 0.26);
+  --aur-4: rgb(255 150 120 / 0.1);
+  --ghost-stroke: rgb(235 240 250 / 0.12);
+  --ok: #53c987;
+  --err: #ff7a6b;
+  --shadow: #000000;
+  --code-bg: #0b0b10;
+  --code-head: #08080c;
+  --code-line: #1d1d26;
+  --scheme: dark;
+  color-scheme: dark;
+}

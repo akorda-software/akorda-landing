@@ -1,0 +1,380 @@
+---
+import Logo from '../components/AdminLogo.astro';
+import { BRAND, FONTS } from '../lib/brand';
+import '../styles/admin.css';
+
+interface Props {
+  title: string;
+  wide?: boolean;
+  bare?: boolean;
+}
+
+const { title, wide = false, bare = false } = Astro.props;
+const path = Astro.url.pathname;
+const links = [
+  { href: '/admin', label: 'Escritorio' },
+  { href: '/admin/posts/nuevo', label: 'Escribir' },
+  { href: '/admin/subscribers', label: 'Suscriptores' },
+];
+const active = (href: string) => (href === '/admin' ? path === '/admin' || path === '/admin/' : path.startsWith(href));
+---
+
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title} · admin akorda</title>
+    <script is:inline>
+      try {
+        var saved = localStorage.getItem('akorda-theme');
+        if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+      } catch (e) {}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href={FONTS.googleUrl}
+      rel="stylesheet"
+    />
+  </head>
+  <body class="admin">
+    {!bare && (
+      <header class="admin-bar">
+        <div class={`admin-bar__inner ${wide ? 'is-wide' : ''}`}>
+          <a href="/admin" class="admin-bar__brand"><Logo size={26} /><span>{BRAND.wordmark}</span><em>admin</em></a>
+          <nav class="admin-bar__nav">
+            {links.map((l) => <a href={l.href} aria-current={active(l.href) ? 'page' : undefined}>{l.label}</a>)}
+          </nav>
+          <div class="admin-bar__tools">
+            <a href="/" target="_blank" class="admin-bar__site">Ver web ↗</a>
+            <form method="post" action="/admin/logout"><button type="submit">Salir</button></form>
+          </div>
+        </div>
+      </header>
+    )}
+    <main class={`admin-main ${wide ? 'is-wide' : ''}`}>
+      <slot />
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script>
+      // Tiny toast helper shared by every admin page.
+      const el = document.getElementById('toast')!;
+      let timer: number | undefined;
+      (window as any).toast = (msg: string, kind: 'ok' | 'error' = 'ok') => {
+        el.textContent = msg;
+        el.dataset.kind = kind;
+        el.classList.add('is-on');
+        clearTimeout(timer);
+        timer = window.setTimeout(() => el.classList.remove('is-on'), kind === 'error' ? 6000 : 3000);
+      };
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  body.admin {
+    font-family: var(--font-display);
+    font-size: 1rem;
+  }
+
+  .admin-bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--paper) 90%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .admin-bar__inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 var(--gutter);
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+
+  .admin-bar__inner.is-wide,
+  .admin-main.is-wide {
+    max-width: 1480px;
+  }
+
+  .admin-bar__brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-size: 1.1rem;
+  }
+
+  .admin-bar__brand em {
+    font-family: var(--font-mono);
+    font-style: normal;
+    font-weight: 400;
+    font-size: 0.72rem;
+    letter-spacing: 0;
+    color: var(--accent-text);
+    padding: 2px 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+  }
+
+  .admin-bar__nav {
+    display: flex;
+    gap: 4px;
+  }
+
+  .admin-bar__nav a {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-weight: 550;
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+  }
+
+  .admin-bar__nav a:hover {
+    color: var(--ink);
+  }
+
+  .admin-bar__nav a[aria-current='page'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .admin-bar__tools {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.9rem;
+    color: var(--ink-faint);
+  }
+
+  .admin-bar__tools button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .admin-bar__tools a:hover,
+  .admin-bar__tools button:hover {
+    color: var(--ink);
+  }
+
+  .admin-main {
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 36px var(--gutter) 96px;
+  }
+
+  @media (max-width: 720px) {
+    .admin-bar__inner {
+      gap: 12px;
+    }
+    .admin-bar__brand span,
+    .admin-bar__site {
+      display: none;
+    }
+  }
+
+  /* ---------- shared admin primitives ---------- */
+
+  .a-title {
+    font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+    letter-spacing: -0.035em;
+  }
+
+  .a-sub {
+    margin-top: 6px;
+    color: var(--ink-soft);
+    font-family: var(--font-serif);
+    font-size: 1.1rem;
+  }
+
+  .a-card {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  .a-label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-faint);
+    margin-bottom: 6px;
+  }
+
+  .a-input,
+  .a-select,
+  .a-textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 0.98rem;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 10px 12px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .a-input:focus,
+  .a-select:focus,
+  .a-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .a-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font: inherit;
+    font-weight: 650;
+    font-size: 0.94rem;
+    padding: 9px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  }
+
+  .a-btn:hover {
+    border-color: var(--ink);
+  }
+
+  .a-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .a-btn--solid {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+
+  .a-btn--accent {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .a-btn--accent:hover,
+  .a-btn--solid:hover {
+    filter: brightness(1.08);
+  }
+
+  .a-btn--danger {
+    color: var(--err);
+    border-color: color-mix(in srgb, var(--err) 50%, transparent);
+  }
+
+  .a-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  .a-pill::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .a-pill[data-tone='ok'] { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+  .a-pill[data-tone='warn'] { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .a-pill[data-tone='bad'] { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+  .a-pill[data-tone='muted'] { color: var(--ink-faint); }
+
+  .a-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+  }
+
+  .a-table th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: 0.74rem;
+    color: var(--ink-faint);
+    padding: 8px 10px 8px 0;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .a-table td {
+    padding: 12px 10px 12px 0;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+
+  .a-table td.num {
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-soft);
+  }
+
+  .a-empty {
+    padding: 28px 0;
+    color: var(--ink-faint);
+    font-family: var(--font-serif);
+    font-size: 1.1rem;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 300;
+    transform: translate(-50%, 20px);
+    opacity: 0;
+    pointer-events: none;
+    padding: 12px 18px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 600;
+    font-size: 0.95rem;
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 25%, transparent);
+    transition: opacity 0.2s ease, transform 0.25s var(--ease-out);
+    max-width: calc(100vw - 32px);
+  }
+
+  .toast.is-on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  .toast[data-kind='error'] {
+    background: var(--err);
+    color: var(--paper);
+  }
+</style>

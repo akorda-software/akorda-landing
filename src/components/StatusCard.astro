@@ -1,0 +1,25 @@
+---
+// Tarjeta de estado para los pasos de la newsletter (revisa tu correo, confirmar, baja).
+interface Props {
+  kicker: string;
+  tone?: 'info' | 'ok' | 'err';
+  title: string;
+}
+const { kicker, tone = 'info', title } = Astro.props;
+const dot = { info: 'bg-accent', ok: 'bg-[var(--ok)]', err: 'bg-[var(--err)]' }[tone];
+---
+
+<section class="mx-auto flex max-w-6xl px-5 pb-24 pt-32 md:px-8 md:pb-32 md:pt-44">
+  <div class="hero-enter w-full max-w-2xl rounded-3xl border border-line bg-paper-deep p-7 md:p-12">
+    <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-ink-soft">
+      <span class:list={['inline-block h-2.5 w-2.5 rounded-[3px]', dot]} aria-hidden="true"></span>{kicker}
+    </p>
+    <h1 class="mt-4 font-display text-3xl font-semibold tracking-tight text-ink md:text-5xl">{title}</h1>
+    <div class="mt-5 space-y-4 text-lg leading-relaxed text-ink-soft [&_strong]:font-semibold [&_strong]:text-ink">
+      <slot />
+    </div>
+    <div class="mt-8 flex flex-wrap items-center gap-3">
+      <slot name="actions" />
+    </div>
+  </div>
+</section>

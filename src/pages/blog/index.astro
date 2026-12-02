@@ -1,0 +1,58 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import NewsletterForm from '../../components/NewsletterForm.astro';
+import PostList from '../../components/PostList.astro';
+import { listPublished } from '../../lib/server/posts';
+
+export const prerender = false;
+
+const posts = listPublished();
+const authors = [
+  { name: 'Albert', site: 'https://kukapu.dev', host: 'kukapu.dev' },
+  { name: 'Óscar', site: 'https://oscar.akorda.es', host: 'oscar.akorda.es' },
+];
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
+---
+
+<BaseLayout
+  title="Blog"
+  description="Lo que aprendemos construyendo software útil y montando una cooperativa. Escriben Albert y Óscar, cada uno desde su web."
+>
+  <section class="mx-auto max-w-6xl px-5 pb-12 pt-32 md:px-8 md:pb-16 md:pt-44">
+    <p class="hero-enter text-xs font-semibold uppercase tracking-[0.18em] text-accent">Blog</p>
+    <h1 class="hero-enter mt-4 max-w-3xl font-display text-4xl font-semibold tracking-tight text-ink md:text-6xl" style="--enter-delay: 60ms">
+      Lo que aprendemos <span class="italic text-accent">construyendo</span>.
+    </h1>
+    <p class="hero-enter mt-6 max-w-2xl text-lg leading-relaxed text-ink-soft" style="--enter-delay: 120ms">
+      Cada uno escribe en su web y aquí se juntan todos los textos. Si te suscribes, te llegan
+      enteros al correo, firmados por quien los ha escrito.
+    </p>
+    <ul class="hero-enter mt-8 flex flex-wrap gap-3 text-sm" style="--enter-delay: 180ms">
+      {authors.map((a) => (
+        <li>
+          <a href={a.site} class="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-ink-soft transition-colors hover:border-accent hover:text-accent">
+            <span class="font-medium text-ink">{a.name}</span> {a.host} <span aria-hidden="true">↗</span>
+          </a>
+        </li>
+      ))}
+      <li>
+        <a href="/rss.xml" class="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-ink-soft transition-colors hover:border-accent hover:text-accent">RSS</a>
+      </li>
+    </ul>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-5 pb-20 md:px-8 md:pb-28">
+    {posts.length ? (
+      <PostList posts={posts} />
+    ) : (
+      <div class="rounded-3xl border border-dashed border-line px-6 py-16 text-center">
+        <p class="font-display text-2xl font-semibold text-ink">Todavía no hay textos.</p>
+        <p class="mt-2 text-ink-soft">El primero está en camino. Suscríbete y te llega en cuanto salga.</p>
+      </div>
+    )}
+  </section>
+
+  <section class="mx-auto max-w-6xl px-5 pb-24 md:px-8 md:pb-32" data-reveal>
+    <NewsletterForm source="/blog" />
+  </section>
+</BaseLayout>

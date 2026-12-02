@@ -1,0 +1,295 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listAllForAdmin, countPosts } from '../../lib/server/posts';
+import { stats } from '../../lib/server/subscribers';
+import { listCampaigns } from '../../lib/server/campaigns';
+import { latestBackup } from '../../lib/server/backups';
+import { recentEvents } from '../../lib/server/sns';
+import { config } from '../../lib/server/config';
+import { sesConfigured } from '../../lib/server/email/ses';
+import { categoryLabel, formatDate, issueLabel } from '../../lib/site';
+
+export const prerender = false;
+
+const allPosts = listAllForAdmin();
+const counts = countPosts();
+const s = stats();
+const campaigns = listCampaigns(8);
+const events = recentEvents(8);
+const backup = await latestBackup();
+const nowIso = new Date().toISOString();
+
+function postState(p: (typeof allPosts)[number]) {
+  if (p.status === 'draft') return { label: 'Borrador', tone: 'muted' };
+  if (p.published_at && p.published_at > nowIso) return { label: `Programado · ${formatDate(p.published_at, 'short')}`, tone: 'warn' };
+  return { label: 'Publicado', tone: 'ok' };
+}
+
+function mailState(p: (typeof allPosts)[number]) {
+  switch (p.campaign_status) {
+    case 'sent': return { label: `Enviado · ${p.campaign_sent}/${p.campaign_total}`, tone: 'ok' };
+    case 'sending': return { label: `Enviando · ${p.campaign_sent}/${p.campaign_total}`, tone: 'warn' };
+    case 'scheduled': return { label: 'Envío programado', tone: 'warn' };
+    case 'failed': return { label: 'Envío con errores', tone: 'bad' };
+    default: return null;
+  }
+}
+---
+
+<AdminLayout title="Escritorio">
+  <header class="dash-head">
+    <div>
+      <h1 class="a-title">Escritorio</h1>
+      <p class="a-sub">{formatDate(new Date())}. {s.active === 1 ? 'Una persona os lee' : `${s.active} personas os leen`} por correo.</p>
+    </div>
+    <a class="a-btn a-btn--accent" href="/admin/posts/nuevo">Escribir algo nuevo</a>
+  </header>
+
+  {!sesConfigured() && (
+    <p class="dash-warn">⚠ {config.isProd ? 'Faltan las credenciales de SES. Los envíos están detenidos.' : 'SES en modo de desarrollo. Los envíos se simulan.'}</p>
+  )}
+
+  <section class="stats">
+    <a href="/admin/subscribers?status=active" class="stat">
+      <span class="stat__n">{s.active}</span>
+      <span class="stat__l">Suscriptores activos</span>
+      <span class="stat__d mono">+{s.last30} en 30 días</span>
+    </a>
+    <a href="/admin/subscribers?status=pending" class="stat">
+      <span class="stat__n">{s.pending}</span>
+      <span class="stat__l">Sin confirmar</span>
+      <span class="stat__d mono">doble opt-in pendiente</span>
+    </a>
+    <div class="stat">
+      <span class="stat__n">{counts.published ?? 0}</span>
+      <span class="stat__l">Publicados</span>
+      <span class="stat__d mono">{counts.drafts ?? 0} borradores</span>
+    </div>
+    <a href="/admin/subscribers?status=unsubscribed" class="stat">
+      <span class="stat__n">{s.unsubscribed + s.bounced + s.complained}</span>
+      <span class="stat__l">Bajas y rebotes</span>
+      <span class="stat__d mono">{s.unsubscribed} bajas · {s.bounced} rebotes · {s.complained} spam</span>
+    </a>
+  </section>
+
+  <section class="block">
+    <div class="block__head">
+      <h2>Textos</h2>
+    </div>
+    {allPosts.length === 0 ? (
+      <p class="a-empty">Todavía no hay nada escrito. <a class="link" href="/admin/posts/nuevo">Empieza el primero →</a></p>
+    ) : (
+      <div class="table-scroll">
+        <table class="a-table">
+          <thead>
+            <tr><th>Título</th><th>Estado</th><th>Newsletter</th><th>Fecha</th><th class="num">Lectura</th></tr>
+          </thead>
+          <tbody>
+            {allPosts.map((p) => {
+              const st = postState(p);
+              const ms = mailState(p);
+              return (
+                <tr>
+                  <td>
+                    <a class="post-link" href={`/admin/posts/${p.id}`}>{p.title || 'Sin título'}</a>
+                    <div class="post-meta mono">{issueLabel(p.issue_number)} {categoryLabel(p.category)}{p.author_name && ` · ${p.author_name}`}</div>
+                  </td>
+                  <td><span class="a-pill" data-tone={st.tone}>{st.label}</span></td>
+                  <td>{ms ? <span class="a-pill" data-tone={ms.tone}>{ms.label}</span> : <span class="muted">—</span>}</td>
+                  <td class="num">{formatDate(p.published_at ?? p.updated_at, 'short')}</td>
+                  <td class="num">{p.reading_minutes} min</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <div class="two">
+    <section class="block">
+      <div class="block__head"><h2>Últimos envíos</h2></div>
+      {campaigns.length === 0 ? (
+        <p class="a-empty">Aún no has enviado ninguna newsletter.</p>
+      ) : (
+        <ul class="feed">
+          {campaigns.map((c) => (
+            <li>
+              <a href={`/admin/posts/${c.post_id}`}>{c.subject}</a>
+              <span class="mono">
+                {c.status === 'sent' ? `${c.sent_count} enviados` : c.status} · {formatDate(c.started_at ?? c.scheduled_at, 'short')}
+                {c.failed_count > 0 && ` · ${c.failed_count} fallidos`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="block">
+      <div class="block__head"><h2>Rebotes y quejas</h2></div>
+      {events.length === 0 ? (
+        <p class="a-empty">Nada que reportar. Bien.</p>
+      ) : (
+        <ul class="feed">
+          {events.map((e) => (
+            <li>
+              <span>{e.email ?? '—'}</span>
+              <span class="mono">{e.type} · {formatDate(e.created_at, 'short')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>
+  <section class="block">
+    <div class="block__head"><h2>Copia de seguridad</h2></div>
+    {backup ? <a class="link" href="/admin/backup" download>Descargar la última copia de SQLite</a>
+      : <p class="a-empty">Pendiente de la primera copia diaria.</p>}
+  </section>
+</AdminLayout>
+
+<style>
+  .dash-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .dash-warn {
+    margin-top: 20px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--accent-tint);
+    color: var(--accent-text);
+    font-size: 0.92rem;
+  }
+
+  .stats {
+    margin-top: 32px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 20px 18px 20px 0;
+  }
+
+  .stat + .stat {
+    padding-left: 18px;
+    border-left: 1px solid var(--line);
+  }
+
+  .stat__n {
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  a.stat:hover .stat__n {
+    color: var(--accent-text);
+  }
+
+  .stat__l {
+    margin-top: 6px;
+    font-weight: 600;
+  }
+
+  .stat__d {
+    color: var(--ink-faint);
+    font-size: 0.72rem;
+  }
+
+  @media (max-width: 760px) {
+    .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stat:nth-child(3) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .stat:nth-child(n + 3) {
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  .block {
+    margin-top: 48px;
+  }
+
+  .block__head h2 {
+    font-size: 1.35rem;
+    margin-bottom: 8px;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+  }
+
+  .post-link {
+    font-weight: 650;
+    font-size: 1.02rem;
+  }
+
+  .post-link:hover {
+    color: var(--accent-text);
+  }
+
+  .post-meta {
+    margin-top: 2px;
+    color: var(--ink-faint);
+    font-size: 0.72rem;
+  }
+
+  .muted {
+    color: var(--ink-faint);
+  }
+
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 48px;
+  }
+
+  @media (max-width: 760px) {
+    .two {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .feed {
+    list-style: none;
+    border-top: 1px solid var(--ink);
+  }
+
+  .feed li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .feed a {
+    font-weight: 600;
+  }
+
+  .feed a:hover {
+    color: var(--accent-text);
+  }
+
+  .feed .mono {
+    color: var(--ink-faint);
+    font-size: 0.74rem;
+  }
+</style>

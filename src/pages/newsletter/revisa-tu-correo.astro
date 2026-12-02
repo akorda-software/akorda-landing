@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StatusCard from '../../components/StatusCard.astro';
+
+export const prerender = true;
+---
+
+<BaseLayout title="Revisa tu correo" description="Confirma tu suscripción desde el correo que te acabamos de enviar." noindex>
+  <StatusCard kicker="Paso 2 de 2 · Confirmación" title="Revisa tu correo">
+    <p>Te acabamos de mandar un enlace para confirmar la suscripción. Hasta que no lo pulses no te llegará nada.</p>
+    <p class="text-base text-ink-faint">Si en un par de minutos no lo ves, mira en spam o en la pestaña «Promociones».</p>
+    <Fragment slot="actions">
+      <a href="/blog" class="inline-flex h-12 items-center rounded-full bg-ink px-6 font-medium text-paper transition-all hover:bg-accent active:scale-[0.98]">Mientras tanto, el blog →</a>
+      <a href="/" class="inline-flex h-12 items-center rounded-full border border-line px-6 font-medium text-ink-soft transition-colors hover:border-ink hover:text-ink">Volver al inicio</a>
+    </Fragment>
+  </StatusCard>
+</BaseLayout>

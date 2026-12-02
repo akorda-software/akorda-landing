@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StatusCard from '../../components/StatusCard.astro';
+import { confirmSubscription } from '../../lib/server/newsletter';
+import { getByToken } from '../../lib/server/subscribers';
+
+export const prerender = false;
+
+// Abrir el enlace solo enseña un botón; confirmar necesita un POST. Los
+// escáneres de correo (Safe Links, pasarelas) abren los enlaces y no deben apuntar a nadie.
+const token = Astro.url.searchParams.get('t') ?? '';
+const sub = getByToken(token);
+let state: 'ask' | 'ok' | 'err' = 'err';
+let email = sub?.email ?? '';
+if (Astro.request.method === 'POST') {
+  const res = token ? await confirmSubscription(token) : { ok: false as const };
+  if (res.ok) { state = 'ok'; email = res.sub.email; }
+} else if (sub?.status === 'active') {
+  state = 'ok';
+} else if (sub?.status === 'pending') {
+  state = 'ask';
+}
+---
+
+<BaseLayout title={state === 'ask' ? 'Confirma tu suscripción' : state === 'ok' ? 'Suscripción confirmada' : 'Enlace no válido'} description="Confirmación de la newsletter de akorda." noindex>
+  {state === 'ask' ? (
+    <StatusCard kicker="Newsletter · Último paso" title="Confirma tu suscripción">
+      <p>Un clic y <strong>{email}</strong> queda apuntado. Te llegará cada texto entero, sin spam y con baja en un clic.</p>
+      <form method="post" slot="actions" class="flex flex-wrap gap-3">
+        <button type="submit" class="inline-flex h-12 items-center rounded-full bg-ink px-6 font-medium text-paper transition-all hover:bg-accent active:scale-[0.98]">Sí, quiero recibirla →</button>
+        <a href="/" class="inline-flex h-12 items-center rounded-full border border-line px-6 font-medium text-ink-soft transition-colors hover:border-ink hover:text-ink">No he sido yo</a>
+      </form>
+    </StatusCard>
+  ) : state === 'ok' ? (
+    <StatusCard kicker="Suscripción confirmada" tone="ok" title="Ya estás dentro">
+      <p>Suscripción confirmada para <strong>{email}</strong>. Te hemos mandado un correo de bienvenida. Cuando salga el próximo texto, te llegará entero.</p>
+      <Fragment slot="actions">
+        <a href="/blog" class="inline-flex h-12 items-center rounded-full bg-ink px-6 font-medium text-paper transition-all hover:bg-accent active:scale-[0.98]">Ir al blog →</a>
+        <a href="/" class="inline-flex h-12 items-center rounded-full border border-line px-6 font-medium text-ink-soft transition-colors hover:border-ink hover:text-ink">Inicio</a>
+      </Fragment>
+    </StatusCard>
+  ) : (
+    <StatusCard kicker="Enlace no válido" tone="err" title="Este enlace no funciona">
+      <p>Puede que esté incompleto o que haya caducado. Vuelve a apuntarte y te mandamos uno nuevo.</p>
+      <Fragment slot="actions">
+        <a href="/newsletter" class="inline-flex h-12 items-center rounded-full bg-ink px-6 font-medium text-paper transition-all hover:bg-accent active:scale-[0.98]">Apuntarme otra vez →</a>
+        <a href="/blog" class="inline-flex h-12 items-center rounded-full border border-line px-6 font-medium text-ink-soft transition-colors hover:border-ink hover:text-ink">Ir al blog</a>
+      </Fragment>
+    </StatusCard>
+  )}
+</BaseLayout>

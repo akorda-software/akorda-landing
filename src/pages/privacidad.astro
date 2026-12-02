@@ -1,8 +1,9 @@
 ---
+export const prerender = true;
 import LegalLayout from '../layouts/LegalLayout.astro';
 ---
 
-<LegalLayout title="Política de privacidad" updated="septiembre de 2026">
+<LegalLayout title="Política de privacidad" updated="diciembre de 2026">
   <p>
     En akorda tratamos tus datos con el mismo criterio con el que trabajamos: solo los
     necesarios, con transparencia y sin letra pequeña. Esta política explica qué datos
@@ -21,6 +22,11 @@ import LegalLayout from '../layouts/LegalLayout.astro';
       mensaje. Solo si decides escribirnos.
     </li>
     <li>
+      <strong>Newsletter:</strong> tu correo electrónico y la página desde la que te apuntas
+      (puede ser akorda.es o la web personal de uno de los socios, kukapu.dev u
+      oscar.akorda.es). Solo si te suscribes y confirmas desde el enlace que te enviamos.
+    </li>
+    <li>
       <strong>Navegación:</strong> este sitio no utiliza cookies de analítica ni de
       seguimiento. Consulta la <a href="/cookies" class="underline underline-offset-2">política de cookies</a>.
     </li>
@@ -29,9 +35,20 @@ import LegalLayout from '../layouts/LegalLayout.astro';
 
   <h2>3. Para qué los usamos</h2>
   <p>
-    Exclusivamente para responder a tu solicitud de contacto y mantener la conversación que
-    inicies con nosotros. No utilizamos tus datos para enviarte publicidad ni los cedemos
-    a terceros con fines comerciales.
+    Para responder a tu solicitud de contacto y mantener la conversación que inicies con
+    nosotros y, si te suscribes, para enviarte la newsletter. No utilizamos tus datos para
+    enviarte publicidad ni los cedemos a terceros con fines comerciales.
+  </p>
+
+  <h3 id="newsletter">La newsletter</h3>
+  <p>
+    Hay una sola newsletter, la de akorda, aunque te apuntes desde la web de Albert o de
+    Óscar: akorda es la responsable de la lista. Solo escribimos a direcciones que han
+    confirmado la suscripción (doble confirmación) y cada correo lleva un enlace para darte de
+    baja con un clic. Guardamos el correo mientras sigas suscrito; si te das de baja, lo
+    conservamos marcado como baja para no volver a escribirte. Los correos se envían con
+    Amazon SES (Amazon Web Services EMEA, región de Irlanda, dentro de la UE), que procesa
+    tu dirección solo para entregar el mensaje y avisarnos de rebotes o quejas.
   </p>
 
   <h2>4. Legitimación y conservación</h2>
@@ -53,8 +70,9 @@ import LegalLayout from '../layouts/LegalLayout.astro';
 
   <h2>6. Dónde se alojan los datos</h2>
   <p>
-    Este sitio es estático y no almacena tus mensajes en ningún servidor propio: el formulario
-    abre tu programa de correo para enviar el mensaje directamente a nuestra bandeja. Cuando
-    implantemos un sistema de contacto con almacenamiento propio, actualizaremos esta política.
+    El formulario de contacto no almacena tus mensajes en ningún servidor propio: abre tu
+    programa de correo para enviar el mensaje directamente a nuestra bandeja. La lista de la
+    newsletter se guarda en un servidor propio de akorda, en España, y los envíos salen por
+    Amazon SES en la región de Irlanda (UE).
   </p>
 </LegalLayout>

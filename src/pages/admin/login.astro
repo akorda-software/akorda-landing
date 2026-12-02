@@ -1,0 +1,100 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Logo from '../../components/AdminLogo.astro';
+import { BRAND } from '../../lib/brand';
+import { clientIp, createSession, isAuthenticated, rateLimit, verifyPassword } from '../../lib/server/auth';
+import { boundedBody } from '../../lib/server/request-body';
+import { config } from '../../lib/server/config';
+
+export const prerender = false;
+
+const nextRaw = Astro.url.searchParams.get('next') ?? '/admin';
+const target = URL.parse(nextRaw, Astro.url);
+const next = target?.origin === Astro.url.origin && /^\/admin(?:\/|$)/.test(target.pathname)
+  ? target.pathname + target.search : '/admin';
+
+if (isAuthenticated(Astro.cookies)) return Astro.redirect(next);
+
+let error = '';
+const configured = Boolean(config.admin.passwordHash && config.admin.sessionSecret.length >= 32);
+
+if (Astro.request.method === 'POST') {
+  const ip = clientIp(Astro.request, Astro.clientAddress);
+  if (!rateLimit('login:global', 100, 15 * 60_000) || !rateLimit(`login:${ip}`, 8, 15 * 60_000)) {
+    error = 'Demasiados intentos. Espera unos minutos.';
+  } else if (!configured) {
+    error = 'Falta configurar ADMIN_PASSWORD_HASH y SESSION_SECRET.';
+  } else {
+    const body = await boundedBody(Astro.request, 16384);
+    if (!body) return new Response('Petición demasiado grande', { status: 413 });
+    const form = await body.formData().catch(() => null);
+    const password = String(form?.get('password') ?? '');
+    if (password && verifyPassword(password, config.admin.passwordHash)) {
+      createSession(Astro.cookies);
+      return Astro.redirect(next, 303);
+    }
+    error = 'Contraseña incorrecta.';
+  }
+}
+---
+
+<AdminLayout title="Entrar" bare>
+  <div class="login">
+    <form method="post" class="login__card">
+      <div class="login__brand"><Logo size={36} /><span>{BRAND.wordmark}</span></div>
+      <h1>La trastienda</h1>
+      <p>Aquí se escribe, se publica y se envía.</p>
+      <label class="a-label" for="password">Contraseña</label>
+      <input class="a-input" id="password" name="password" type="password" autocomplete="current-password" required autofocus />
+      {error && <p class="login__error" role="alert">{error}</p>}
+      <button class="a-btn a-btn--solid login__submit" type="submit">Entrar →</button>
+    </form>
+  </div>
+</AdminLayout>
+
+<style>
+  .login {
+    min-height: 80dvh;
+    display: grid;
+    place-items: center;
+  }
+
+  .login__card {
+    width: min(380px, 100%);
+  }
+
+  .login__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 1.35rem;
+    letter-spacing: -0.04em;
+  }
+
+  h1 {
+    margin-top: 36px;
+    font-size: 2.4rem;
+    letter-spacing: -0.04em;
+  }
+
+  .login__card > p {
+    margin: 8px 0 28px;
+    font-family: var(--font-serif);
+    color: var(--ink-soft);
+    font-size: 1.1rem;
+  }
+
+  .login__card > .login__error {
+    margin: 10px 0 0;
+    font-family: inherit;
+    color: var(--err);
+    font-size: 0.92rem;
+  }
+
+  .login__submit {
+    margin-top: 18px;
+    width: 100%;
+    padding: 12px;
+  }
+</style>

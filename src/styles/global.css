@@ -2,53 +2,7 @@
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/inter-tight";
 
-/* ---------- Tokens semánticos: usan `inline` para que [data-theme] los cambie en vivo ---------- */
-
-:root {
-  --paper: #fafbfc;
-  --paper-deep: #edf1f7;
-  --ink: #0c1526;
-  --ink-soft: #42536c;
-  --ink-faint: #8b96a9;
-  --line: #d9e0ec;
-  --accent: #1f4fd8;
-  --accent-strong: #16389b;
-  --accent-tint: #e0e8fa;
-  --band: #0a1a3d;
-  --band-fg: #f5f7fc;
-  --dots: #ccd5e4;
-  --grid-line: rgb(31 79 216 / 0.09);
-  --aur-1: rgb(31 79 216 / 0.3);
-  --aur-2: rgb(56 150 255 / 0.42);
-  --aur-3: rgb(255 166 100 / 0.5);
-  --aur-4: rgb(150 125 255 / 0.38);
-  --ghost-stroke: rgb(12 21 38 / 0.1);
-  --scheme: light;
-  color-scheme: light;
-}
-
-[data-theme="dark"] {
-  --paper: #060607;
-  --paper-deep: #0c0c0f;
-  --dots: #17171c;
-  --ink: #f2f6fc;
-  --ink-soft: #bdc3d1;
-  --ink-faint: #858b99;
-  --line: #202027;
-  --accent: #6f9dff;
-  --accent-strong: #aec6ff;
-  --accent-tint: #14161d;
-  --band: #08080b;
-  --band-fg: #e9eef8;
-  --grid-line: rgb(160 190 255 / 0.08);
-  --aur-1: rgb(47 92 255 / 0.32);
-  --aur-2: rgb(14 165 233 / 0.2);
-  --aur-3: rgb(124 58 237 / 0.26);
-  --aur-4: rgb(255 150 120 / 0.1);
-  --ghost-stroke: rgb(235 240 250 / 0.12);
-  --scheme: dark;
-  color-scheme: dark;
-}
+@import './tokens.css';
 
 @theme inline {
   --font-display: "Bricolage Grotesque Variable", "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;

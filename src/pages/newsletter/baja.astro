@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StatusCard from '../../components/StatusCard.astro';
+import { getByToken, unsubscribe } from '../../lib/server/subscribers';
+
+export const prerender = false;
+
+const token = Astro.url.searchParams.get('t') ?? '';
+const sub = getByToken(token);
+let done = sub?.status === 'unsubscribed';
+if (Astro.request.method === 'POST' && sub) {
+  unsubscribe(sub, 'web');
+  done = true;
+}
+---
+
+<BaseLayout title="Darse de baja" description="Baja de la newsletter de akorda." noindex>
+  {!sub ? (
+    <StatusCard kicker="Newsletter · Baja" tone="err" title="No encontramos esta suscripción">
+      <p>El enlace está incompleto o esa dirección ya no está en la lista. Si sigues recibiendo correos, escríbenos a <a class="text-accent underline underline-offset-2" href="mailto:hola@akorda.es">hola@akorda.es</a> y lo arreglamos.</p>
+      <a slot="actions" href="/" class="inline-flex h-12 items-center rounded-full bg-ink px-6 font-medium text-paper transition-all hover:bg-accent active:scale-[0.98]">Volver al inicio</a>
+    </StatusCard>
+  ) : done ? (
+    <StatusCard kicker="Baja tramitada" tone="ok" title="Hecho. No te escribimos más.">
+      <p><strong>{sub.email}</strong> ya no está en la lista. Gracias por habernos leído hasta aquí.</p>
+      <a slot="actions" href="/newsletter" class="inline-flex h-12 items-center rounded-full border border-line px-6 font-medium text-ink-soft transition-colors hover:border-ink hover:text-ink">¿Ha sido sin querer? Volver a apuntarme →</a>
+    </StatusCard>
+  ) : (
+    <StatusCard kicker="Newsletter · Baja" title="¿Te das de baja?">
+      <p>Dejarás de recibir los textos en <strong>{sub.email}</strong>. Sin preguntas ni encuestas.</p>
+      <form method="post" slot="actions" class="flex flex-wrap gap-3">
+        <button type="submit" class="inline-flex h-12 items-center rounded-full bg-ink px-6 font-medium text-paper transition-all hover:bg-accent active:scale-[0.98]">Sí, darme de baja</button>
+        <a href="/" class="inline-flex h-12 items-center rounded-full border border-line px-6 font-medium text-ink-soft transition-colors hover:border-ink hover:text-ink">Mejor no</a>
+      </form>
+    </StatusCard>
+  )}
+</BaseLayout>

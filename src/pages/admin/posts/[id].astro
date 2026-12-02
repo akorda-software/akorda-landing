@@ -1,0 +1,677 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getPost } from '../../../lib/server/posts';
+import { getCampaignForPost } from '../../../lib/server/campaigns';
+import { stats } from '../../../lib/server/subscribers';
+import { config } from '../../../lib/server/config';
+import { categories, issueLabel } from '../../../lib/site';
+
+export const prerender = false;
+
+const isNew = Astro.params.id === 'nuevo';
+const post = isNew ? undefined : getPost(Number(Astro.params.id));
+if (!isNew && !post) return Astro.redirect('/admin');
+// Los textos de los socios llegan desde su web y aquí solo se consultan.
+if (post?.author_slug) return Astro.redirect(`/admin/posts/${post.id}/socio`);
+
+const campaign = post ? getCampaignForPost(post.id) ?? null : null;
+const subs = stats();
+
+const initial = {
+  id: post?.id ?? null,
+  title: post?.title ?? '',
+  slug: post?.slug ?? '',
+  description: post?.description ?? '',
+  body_md: post?.body_md ?? '',
+  cover_url: post?.cover_url ?? '',
+  cover_alt: post?.cover_alt ?? '',
+  category: post?.category ?? 'emprender',
+  tags: (post?.tags ?? []).join(', '),
+  status: post?.status ?? 'draft',
+  published_at: post?.published_at ?? null,
+  issue: issueLabel(post?.issue_number),
+  words: post?.word_count ?? 0,
+  minutes: post?.reading_minutes ?? 0,
+  campaign,
+  activeSubscribers: subs.active,
+  adminEmail: config.admin.email,
+  siteUrl: config.siteUrl,
+};
+---
+
+<AdminLayout title={post?.title || 'Nuevo texto'} wide>
+  <script type="application/json" id="editor-data" set:html={JSON.stringify(initial).replace(/</g, '\\u003c')} />
+
+  <div class="ed" id="editor">
+    <div class="ed-top">
+      <a href="/admin" class="ed-back">← Escritorio</a>
+      <span class="a-pill" id="ed-status" data-tone="muted">Borrador</span>
+      <span class="ed-saved mono" id="ed-saved"></span>
+      <div class="ed-top__actions">
+        <div class="ed-modes" role="tablist" aria-label="Vista">
+          <button type="button" data-mode="write">Escribir</button>
+          <button type="button" data-mode="split">Dividido</button>
+          <button type="button" data-mode="preview">Vista previa</button>
+        </div>
+        <button type="button" class="a-btn" id="btn-settings">Ajustes</button>
+        <button type="button" class="a-btn" id="btn-save">Guardar</button>
+        <button type="button" class="a-btn a-btn--accent" id="btn-publish">Publicar…</button>
+      </div>
+    </div>
+
+    <div class="ed-body" data-mode="split" id="ed-body">
+      <section class="ed-write">
+        <input class="ed-title" id="f-title" placeholder="Título" autocomplete="off" />
+        <textarea class="ed-lede" id="f-description" rows="2" placeholder="Entradilla: una o dos frases que enganchen. Sale bajo el título, en Google y como preheader del email."></textarea>
+
+        <div class="ed-toolbar" role="toolbar" aria-label="Formato">
+          <button type="button" data-md="bold" title="Negrita (Ctrl+B)"><b>B</b></button>
+          <button type="button" data-md="italic" title="Cursiva (Ctrl+I)"><i>I</i></button>
+          <button type="button" data-md="link" title="Enlace (Ctrl+K)">Enlace</button>
+          <span class="sep"></span>
+          <button type="button" data-md="h2" title="Sección">H2</button>
+          <button type="button" data-md="h3" title="Subsección">H3</button>
+          <button type="button" data-md="quote" title="Cita">“ ”</button>
+          <button type="button" data-md="ul" title="Lista">• Lista</button>
+          <button type="button" data-md="ol" title="Lista numerada">1. Lista</button>
+          <button type="button" data-md="code" title="Bloque de código">{'</>'}</button>
+          <button type="button" data-md="footnote" title="Nota al pie">Nota¹</button>
+          <button type="button" data-md="hr" title="Separador">· · ·</button>
+          <span class="sep"></span>
+          <button type="button" data-md="image" title="Subir imagen (también puedes pegarla o arrastrarla)">Imagen</button>
+          <input type="file" id="f-image" accept="image/*" hidden />
+          <span class="ed-count mono" id="ed-count"></span>
+        </div>
+
+        <textarea class="ed-md" id="f-body" spellcheck="true" placeholder="Escribe aquí en Markdown. Pega o arrastra imágenes directamente."></textarea>
+      </section>
+
+      <section class="ed-preview" aria-label="Vista previa">
+        <div class="ed-preview__paper">
+          <p class="ed-preview__meta mono" id="pv-meta"></p>
+          <h1 class="ed-preview__title" id="pv-title"></h1>
+          <p class="ed-preview__lede" id="pv-lede"></p>
+          <img class="ed-preview__cover" id="pv-cover" alt="" hidden />
+          <article class="prose" id="pv-body"></article>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Ajustes -->
+  <dialog class="sheet" id="dlg-settings">
+    <form method="dialog" class="sheet__inner">
+      <header class="sheet__head">
+        <h2>Ajustes del texto</h2>
+        <button class="sheet__x" value="close" aria-label="Cerrar">✕</button>
+      </header>
+      <label class="a-label" for="f-slug">URL</label>
+      <div class="slug-row"><span class="mono">/blog/</span><input class="a-input" id="f-slug" placeholder="se-genera-del-titulo" /></div>
+
+      <label class="a-label" for="f-category">Categoría</label>
+      <select class="a-select" id="f-category">
+        {categories.map((c) => <option value={c.slug}>{c.label}</option>)}
+      </select>
+
+      <label class="a-label" for="f-tags">Etiquetas (separadas por comas)</label>
+      <input class="a-input" id="f-tags" placeholder="akorda, cooperativa" />
+
+      <label class="a-label">Imagen de portada</label>
+      <div class="cover-box">
+        <img id="cover-img" alt="" hidden />
+        <div class="cover-box__actions">
+          <button type="button" class="a-btn" id="btn-cover">Subir portada</button>
+          <button type="button" class="a-btn a-btn--danger" id="btn-cover-remove" hidden>Quitar</button>
+          <input type="file" id="f-cover" accept="image/*" hidden />
+        </div>
+        <input class="a-input" id="f-cover-alt" placeholder="Texto alternativo de la portada" />
+      </div>
+
+      <div class="danger-zone">
+        <button type="button" class="a-btn" id="btn-unpublish" hidden>Pasar a borrador</button>
+        <button type="button" class="a-btn a-btn--danger" id="btn-delete" hidden>Borrar texto</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Publicar -->
+  <dialog class="sheet sheet--publish" id="dlg-publish">
+    <form method="dialog" class="sheet__inner" id="publish-form">
+      <header class="sheet__head">
+        <h2>Publicar</h2>
+        <button class="sheet__x" value="close" aria-label="Cerrar">✕</button>
+      </header>
+
+      <div id="campaign-box" class="campaign" hidden></div>
+
+      <fieldset class="modes" id="publish-modes">
+        <label class="mode">
+          <input type="radio" name="mode" value="send" checked />
+          <span><strong>Publicar y enviar la newsletter</strong><small id="mode-send-help"></small></span>
+        </label>
+        <label class="mode">
+          <input type="radio" name="mode" value="publish" />
+          <span><strong>Publicar sin enviar</strong><small>Sale en la web y en el RSS. Nadie recibe correo.</small></span>
+        </label>
+        <label class="mode">
+          <input type="radio" name="mode" value="schedule" />
+          <span>
+            <strong>Programar</strong><small>Se publica (y se envía, si quieres) a la hora que elijas.</small>
+            <span class="mode__extra">
+              <input class="a-input" type="datetime-local" id="f-at" />
+              <label class="check"><input type="checkbox" id="f-at-send" checked /> Enviar también la newsletter</label>
+            </span>
+          </span>
+        </label>
+      </fieldset>
+
+      <div class="mail-fields" id="mail-fields">
+        <label class="a-label" for="f-subject">Asunto del email</label>
+        <input class="a-input" id="f-subject" />
+        <label class="a-label" for="f-preheader">Preheader (el texto gris que se ve junto al asunto)</label>
+        <input class="a-input" id="f-preheader" />
+        <div class="test-row">
+          <input class="a-input" id="f-test-to" type="email" placeholder="tu@email" />
+          <button type="button" class="a-btn" id="btn-test">Enviarme una prueba</button>
+          <a class="a-btn" id="btn-email-preview" target="_blank">Ver email ↗</a>
+        </div>
+        <label class="check confirm" id="confirm-row"><input type="checkbox" id="f-confirm" /> <span id="confirm-text"></span></label>
+      </div>
+
+      <footer class="sheet__foot">
+        <button type="button" class="a-btn" value="cancel" id="btn-publish-cancel">Cancelar</button>
+        <button type="button" class="a-btn a-btn--accent" id="btn-publish-go">Publicar</button>
+      </footer>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import '../../../scripts/editor';
+</script>
+
+<style>
+  .ed {
+    margin-top: -12px;
+  }
+
+  .ed-top {
+    position: sticky;
+    top: 60px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 12px 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ed-back {
+    color: var(--ink-soft);
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .ed-back:hover {
+    color: var(--ink);
+  }
+
+  .ed-saved {
+    color: var(--ink-faint);
+    font-size: 0.74rem;
+  }
+
+  .ed-top__actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .ed-modes {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 2px;
+    margin-right: 6px;
+  }
+
+  .ed-modes button {
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+
+  .ed-modes button[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .ed-body {
+    display: grid;
+    gap: 0 48px;
+    padding-top: 28px;
+  }
+
+  .ed-body[data-mode='split'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .ed-body[data-mode='write'] {
+    grid-template-columns: minmax(0, 46rem);
+    justify-content: center;
+  }
+
+  .ed-body[data-mode='write'] .ed-preview,
+  .ed-body[data-mode='preview'] .ed-write {
+    display: none;
+  }
+
+  .ed-body[data-mode='preview'] {
+    grid-template-columns: minmax(0, 46rem);
+    justify-content: center;
+  }
+
+  @media (max-width: 1000px) {
+    .ed-body[data-mode='split'] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ed-body[data-mode='split'] .ed-preview {
+      display: none;
+    }
+  }
+
+  .ed-title {
+    width: 100%;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 3.4vw, 2.8rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    padding: 4px 0;
+  }
+
+  .ed-lede {
+    width: 100%;
+    margin-top: 8px;
+    border: 0;
+    background: none;
+    resize: none;
+    color: var(--ink-soft);
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 1.25rem;
+    line-height: 1.45;
+    field-sizing: content;
+    min-height: 2.6em;
+  }
+
+  .ed-title:focus,
+  .ed-lede:focus,
+  .ed-md:focus {
+    outline: none;
+  }
+
+  .ed-title::placeholder,
+  .ed-lede::placeholder,
+  .ed-md::placeholder {
+    color: var(--ink-faint);
+    opacity: 0.7;
+  }
+
+  .ed-toolbar {
+    position: sticky;
+    top: 126px;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin-top: 18px;
+    padding: 6px 0;
+    background: var(--paper);
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ed-toolbar button {
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 6px;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+
+  .ed-toolbar button:hover {
+    background: var(--accent-tint);
+    color: var(--accent-text);
+  }
+
+  .ed-toolbar .sep {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    background: var(--line);
+  }
+
+  .ed-count {
+    margin-left: auto;
+    color: var(--ink-faint);
+    font-size: 0.72rem;
+  }
+
+  .ed-md {
+    width: 100%;
+    min-height: 70vh;
+    margin-top: 16px;
+    border: 0;
+    background: none;
+    resize: none;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    line-height: 1.75;
+    field-sizing: content;
+    tab-size: 2;
+  }
+
+  .ed-md.is-drop {
+    outline: 2px dashed var(--accent);
+    outline-offset: 8px;
+    border-radius: 4px;
+  }
+
+  .ed-preview {
+    border-left: 1px solid var(--line);
+    padding-left: 48px;
+  }
+
+  .ed-body[data-mode='preview'] .ed-preview {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .ed-preview__paper {
+    position: sticky;
+    top: 140px;
+  }
+
+  .ed-preview__meta {
+    color: var(--ink-faint);
+  }
+
+  .ed-preview__title {
+    margin-top: 10px;
+    font-size: clamp(2rem, 3.4vw, 3rem);
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+
+  .ed-preview__lede {
+    margin-top: 14px;
+    font-style: italic;
+    font-size: 1.3rem;
+    line-height: 1.45;
+    color: var(--ink-soft);
+  }
+
+  .ed-preview__cover {
+    margin-top: 28px;
+    border-radius: 12px;
+    width: 100%;
+  }
+
+  #pv-body {
+    margin-top: 32px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+  }
+
+  /* ---------- dialogs ---------- */
+
+  .sheet {
+    margin: auto 0 auto auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: min(520px, 100vw);
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    padding: 0;
+  }
+
+  .sheet::backdrop {
+    background: color-mix(in srgb, var(--shadow) 45%, transparent);
+    backdrop-filter: blur(2px);
+  }
+
+  .sheet[open] {
+    animation: slide-in 0.3s var(--ease-out);
+  }
+
+  @keyframes slide-in {
+    from {
+      transform: translateX(40px);
+      opacity: 0;
+    }
+  }
+
+  .sheet__inner {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 24px 28px 32px;
+    min-height: 100%;
+  }
+
+  .sheet__inner > .a-label {
+    margin-top: 14px;
+  }
+
+  .sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--ink);
+    margin-bottom: 6px;
+  }
+
+  .sheet__head h2 {
+    font-size: 1.5rem;
+  }
+
+  .sheet__x {
+    font: inherit;
+    font-size: 1.1rem;
+    background: none;
+    border: 0;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+
+  .sheet__foot {
+    margin-top: auto;
+    padding-top: 20px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .slug-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-faint);
+  }
+
+  .cover-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cover-box img {
+    border-radius: 8px;
+    max-height: 200px;
+    object-fit: cover;
+  }
+
+  .cover-box__actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .danger-zone {
+    margin-top: 36px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .modes {
+    border: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .mode {
+    display: grid;
+    grid-template-columns: 20px 1fr;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .mode:has(input:checked) {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+
+  .mode input {
+    accent-color: var(--accent);
+    margin-top: 4px;
+  }
+
+  .mode strong {
+    display: block;
+    font-weight: 650;
+  }
+
+  .mode small {
+    display: block;
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    margin-top: 2px;
+  }
+
+  .mode__extra {
+    display: none;
+    margin-top: 10px;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mode:has(input:checked) .mode__extra {
+    display: flex;
+  }
+
+  .check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+  }
+
+  .check input {
+    accent-color: var(--accent);
+  }
+
+  .mail-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .mail-fields .a-label {
+    margin-top: 10px;
+  }
+
+  .test-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .test-row .a-input {
+    flex: 1 1 180px;
+  }
+
+  .confirm {
+    margin-top: 18px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--accent-tint);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  .campaign {
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :global(.campaign__bar) {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+
+  :global(.campaign__bar span) {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+  }
+
+  :global(.campaign__row) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 0.92rem;
+  }
+</style>

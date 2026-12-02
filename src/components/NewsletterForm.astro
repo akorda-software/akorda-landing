@@ -1,0 +1,102 @@
+---
+// Alta en la newsletter. Funciona sin JS (POST + redirección); con JS se envía
+// en el sitio y muestra el resultado debajo.
+import { t } from '../i18n';
+
+interface Props {
+  source?: string;
+  /** 'card': bloque con título; 'inline': solo el formulario. */
+  variant?: 'card' | 'inline';
+}
+
+const tx = t('es').subscribe;
+const { source = Astro.url.pathname, variant = 'card' } = Astro.props;
+const error = Astro.url.searchParams.get('error');
+const id = `sub-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section
+  id={variant === 'card' ? 'suscribirse' : undefined}
+  class:list={[
+    variant === 'card' && 'spot relative overflow-hidden rounded-3xl border border-line bg-paper-deep p-7 md:p-10',
+  ]}
+>
+  {variant === 'card' && (
+    <>
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-accent">{tx.stamp} · {tx.cadence}</p>
+      <h2 class="mt-3 font-display text-3xl font-semibold tracking-tight text-ink md:text-4xl">{tx.title}</h2>
+      <p class="mt-3 max-w-xl text-base leading-relaxed text-ink-soft md:text-lg">{tx.pitch}</p>
+    </>
+  )}
+
+  <form
+    class:list={['flex flex-col gap-3 sm:flex-row', variant === 'card' && 'mt-7']}
+    method="post"
+    action="/api/subscribe"
+    data-subscribe
+    data-sending={tx.sending}
+    data-done={tx.done}
+    data-offline={tx.offline}
+    data-failed={tx.failed}
+  >
+    <label class="sr-only" for={`${id}-email`}>{tx.emailLabel}</label>
+    <input
+      id={`${id}-email`}
+      class="h-12 w-full min-w-0 shrink-0 rounded-full sm:w-auto sm:flex-1 sm:shrink border border-line bg-paper px-5 text-base text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
+      type="email"
+      name="email"
+      placeholder={tx.placeholder}
+      autocomplete="email"
+      required
+    />
+    <input type="hidden" name="source" value={source} />
+    <input type="hidden" name="t" value="" data-ts />
+    <div class="absolute -left-[9999px]" aria-hidden="true">
+      <label>{tx.honeypot} <input type="text" name="web" tabindex="-1" autocomplete="off" /></label>
+    </div>
+    <button
+      class="h-12 shrink-0 rounded-full bg-ink px-6 text-base font-medium text-paper transition-all hover:bg-accent active:scale-[0.98] disabled:opacity-60"
+      type="submit"
+    >
+      {tx.button} <span aria-hidden="true">→</span>
+    </button>
+  </form>
+
+  <p class="mt-3 text-sm text-ink-faint" data-msg role="status" aria-live="polite">
+    {error ? <span class="text-[var(--err)]">{error}</span> : <>{tx.fine} <a class="underline underline-offset-2 hover:text-accent" href="/privacidad#newsletter">{tx.privacy}</a>.</>}
+  </p>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLFormElement>('form[data-subscribe]').forEach((form) => {
+    const ts = form.querySelector<HTMLInputElement>('[data-ts]');
+    if (ts) ts.value = String(Date.now());
+    const msg = form.parentElement?.querySelector<HTMLElement>('[data-msg]');
+    const btn = form.querySelector<HTMLButtonElement>('button');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!msg || !btn) return form.submit();
+      const label = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = form.dataset.sending ?? '…';
+      try {
+        const res = await fetch(form.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          form.hidden = true;
+          msg.textContent = form.dataset.done ?? '';
+          msg.className = 'mt-3 text-base font-medium text-ink';
+        } else {
+          msg.textContent = data.message || form.dataset.failed || '';
+          msg.className = 'mt-3 text-sm text-[var(--err)]';
+        }
+      } catch {
+        msg.textContent = form.dataset.offline ?? '';
+        msg.className = 'mt-3 text-sm text-[var(--err)]';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = label;
+      }
+    });
+  });
+</script>
