@@ -192,9 +192,9 @@ function standardFooter(opts: { unsubscribeUrl?: string; reason: string; lang?: 
 export async function renderIssueEmail(post: Post, opts: { subject: string; preheader: string; unsubscribeUrl?: string }): Promise<RenderedEmail> {
   const hl = await emailHighlighter();
   const url = postUrl(post);
-  // Los textos de los socios van firmados por quien los escribe; los de akorda, por los dos.
-  const author = post.author_name || 'Albert y Óscar';
-  const byline = post.author_name ? `Escribe ${post.author_name}` : '';
+  // Firma quien lo escribe: el socio en su web o quienes se marquen en akorda. Sin nadie, akorda.
+  const author = post.author_name || 'akorda';
+  const byline = post.author_name ? `${(post.signers?.length ?? 0) > 1 ? 'Escriben' : 'Escribe'} ${post.author_name}` : '';
   const unsub = opts.unsubscribeUrl ?? UNSUB_PLACEHOLDER;
   const date = formatDate(post.published_at ?? new Date(), 'long');
   const issue = issueLabel(post.issue_number);

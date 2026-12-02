@@ -1,6 +1,7 @@
 ---
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { getPost } from '../../../lib/server/posts';
+import { listMembers } from '../../../lib/server/members';
 import { getCampaignForPost } from '../../../lib/server/campaigns';
 import { stats } from '../../../lib/server/subscribers';
 import { config } from '../../../lib/server/config';
@@ -13,6 +14,9 @@ const post = isNew ? undefined : getPost(Number(Astro.params.id));
 if (!isNew && !post) return Astro.redirect('/admin');
 // Los textos de los socios llegan desde su web y aquí solo se consultan.
 if (post?.author_slug) return Astro.redirect(`/admin/posts/${post.id}/socio`);
+
+// Quién firma: los socios activos. Un texto nuevo sale firmado por todos; se desmarca quien no lo firme.
+const signers = listMembers().filter((m) => !m.revoked_at).map((m) => ({ slug: m.slug, name: m.name }));
 
 const campaign = post ? getCampaignForPost(post.id) ?? null : null;
 const subs = stats();
@@ -27,6 +31,8 @@ const initial = {
   cover_alt: post?.cover_alt ?? '',
   category: post?.category ?? 'emprender',
   tags: (post?.tags ?? []).join(', '),
+  signers: post ? post.signers : signers.map((m) => m.slug),
+  members: signers,
   status: post?.status ?? 'draft',
   published_at: post?.published_at ?? null,
   issue: issueLabel(post?.issue_number),
@@ -107,6 +113,18 @@ const initial = {
       </header>
       <label class="a-label" for="f-slug">URL</label>
       <div class="slug-row"><span class="mono">/blog/</span><input class="a-input" id="f-slug" placeholder="se-genera-del-titulo" /></div>
+
+      {signers.length > 0 && (
+        <fieldset class="signers" id="f-signers">
+          <legend class="a-label">Firma</legend>
+          <div class="signers__opts">
+            {signers.map((m) => (
+              <label class="check"><input type="checkbox" value={m.slug} /> {m.name}</label>
+            ))}
+          </div>
+          <p class="signers__help">El texto vive en akorda.es y aparece también en el blog de quien firma, con un enlace aquí. Sin nadie marcado, firma akorda.</p>
+        </fieldset>
+      )}
 
       <label class="a-label" for="f-category">Categoría</label>
       <select class="a-select" id="f-category">
@@ -513,6 +531,24 @@ const initial = {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+
+  .signers {
+    border: 0;
+    padding: 0;
+    margin: 14px 0 0;
+  }
+
+  .signers__opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+
+  .signers__help {
+    margin-top: 6px;
+    font-size: 0.82rem;
+    color: var(--ink-faint);
   }
 
   .slug-row {

@@ -2,6 +2,7 @@ import GithubSlugger from 'github-slugger';
 import { getDb, now, tx } from './db';
 import { renderMarkdown, type TocItem } from './markdown';
 import { absoluteUrl } from './config';
+import { listMembers } from './members';
 
 export type PostRow = {
   id: number;
@@ -28,19 +29,21 @@ export type PostRow = {
   /** Original en la web del socio. Los textos propios viven en /blog/<slug>. */
   canonical_url: string | null;
   member_ref: string | null;
+  /** Textos propios de akorda: socios que los firman (slugs, en orden de alta). `author_name` guarda sus nombres ya unidos. */
+  signers_json: string | null;
 };
 
-export type Post = Omit<PostRow, 'toc_json' | 'tags_json'> & { toc: TocItem[]; tags: string[] };
+export type Post = Omit<PostRow, 'toc_json' | 'tags_json' | 'signers_json'> & { toc: TocItem[]; tags: string[]; signers: string[] };
 
 function hydrate(row: PostRow | undefined): Post | undefined {
   if (!row) return undefined;
-  const { toc_json, tags_json, ...rest } = row;
-  return { ...rest, toc: JSON.parse(toc_json || '[]'), tags: JSON.parse(tags_json || '[]') };
+  const { toc_json, tags_json, signers_json, ...rest } = row;
+  return { ...rest, toc: JSON.parse(toc_json || '[]'), tags: JSON.parse(tags_json || '[]'), signers: JSON.parse(signers_json || '[]') };
 }
 
 const LIST_COLUMNS = `p.id, p.slug, p.title, p.description, substr(p.body_md, 1, 800) AS body_md, '' AS body_html, '[]' AS toc_json, p.cover_url, p.cover_alt,
   p.category, p.issue_number, p.tags_json, p.status, p.published_at, p.updated_at, p.created_at, p.reading_minutes, p.word_count,
-  p.author_slug, p.author_name, p.canonical_url, p.member_ref`;
+  p.author_slug, p.author_name, p.canonical_url, p.member_ref, p.signers_json`;
 
 /** Published and visible now (scheduled posts stay hidden until their date). */
 const VISIBLE = `p.status = 'published' AND p.published_at IS NOT NULL AND p.published_at <= ?`;
@@ -260,4 +263,35 @@ export async function upsertMemberPost(
     .prepare('UPDATE posts SET author_slug = ?, author_name = ?, canonical_url = ?, member_ref = ? WHERE id = ?')
     .run(member.slug, member.name, canonicalUrl, ref, post.id);
   return getPost(post.id)!;
+}
+
+/** «Albert», «Albert y Óscar», «Albert, Óscar y Ana». */
+export function joinNames(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+}
+
+/**
+ * Quién firma un texto escrito en akorda: uno o varios socios activos (sin
+ * ninguno, firma akorda). Se guardan sus slugs y sus nombres ya unidos en
+ * `author_name`, que es lo que enseñan el blog, el RSS y el correo.
+ */
+export function setSigners(id: number, slugs: string[]): Post {
+  const chosen = listMembers().filter((m) => !m.revoked_at && slugs.includes(m.slug));
+  getDb()
+    .prepare('UPDATE posts SET signers_json = ?, author_name = ? WHERE id = ? AND author_slug IS NULL')
+    .run(JSON.stringify(chosen.map((m) => m.slug)), joinNames(chosen.map((m) => m.name)) || null, id);
+  return getPost(id)!;
+}
+
+/** Textos propios de akorda, visibles ya, que firma este socio (para listarlos en su web). */
+export function listSignedBy(slug: string, limit = 50): Post[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${LIST_COLUMNS} FROM posts p WHERE ${VISIBLE} AND p.author_slug IS NULL
+           AND EXISTS (SELECT 1 FROM json_each(p.signers_json) WHERE value = ?)
+         ORDER BY p.published_at DESC LIMIT ?`,
+      )
+      .all(now(), slug, limit) as PostRow[]
+  ).map((r) => hydrate(r)!);
 }

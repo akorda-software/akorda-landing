@@ -61,7 +61,8 @@ const handlers: Record<string, (body: any, request: Request) => Promise<Response
     const id = Number(body.id) || 0;
     const key = body.creationKey ?? null;
     if (key !== null && (typeof key !== 'string' || !/^[a-f0-9-]{36}$/.test(key))) return fail('Clave de creación no válida.');
-    const post = id ? await posts.updatePost(id, input) : await posts.createPost(input, key);
+    let post = id ? await posts.updatePost(id, input) : await posts.createPost(input, key);
+    if (Array.isArray(body.signers)) post = posts.setSigners(post.id, body.signers.map(String));
     return json({ ok: true, id: post.id, slug: post.slug, savedAt: post.updated_at, words: post.word_count, minutes: post.reading_minutes });
   },
 

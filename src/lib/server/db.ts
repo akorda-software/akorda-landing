@@ -137,6 +137,14 @@ const MIGRATIONS: string[] = [
   CREATE INDEX subscribers_created_idx ON subscribers(created_at, id);
   CREATE INDEX subscribers_status_created_idx ON subscribers(status, created_at, id);
   `,
+  // 6 — los textos escritos en akorda llevan firma: uno o varios socios. Los que ya había los firmaban los dos.
+  `
+  ALTER TABLE posts ADD COLUMN signers_json TEXT;
+  UPDATE posts SET
+    signers_json = (SELECT json_group_array(slug) FROM (SELECT slug FROM members WHERE revoked_at IS NULL ORDER BY id)),
+    author_name = (SELECT group_concat(name, ' y ') FROM (SELECT name FROM members WHERE revoked_at IS NULL ORDER BY id))
+  WHERE author_slug IS NULL;
+  `,
 ];
 
 type Globals = { __akordaDb?: DatabaseSync; __akordaSchema?: number };

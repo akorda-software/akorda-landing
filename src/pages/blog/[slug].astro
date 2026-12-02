@@ -33,7 +33,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=60, stale-while-rev
     <h1 class="mt-6 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink md:text-6xl">{post.title}</h1>
     {post.description && <p class="mt-6 text-xl leading-relaxed text-ink-soft">{post.description}</p>}
     <p class="mt-6 flex flex-wrap gap-x-3 gap-y-1 border-b border-line pb-6 text-sm text-ink-faint">
-      <span class="font-medium text-ink">Albert y Óscar</span>
+      <span class="font-medium text-ink">{post.author_name ?? 'akorda'}</span>
       {meta.map((m) => <span>· {m}</span>)}
     </p>
 

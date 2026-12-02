@@ -36,6 +36,7 @@ export const POST: APIRoute = async ({ request }) => {
     published_at: at,
     issue_number: saved?.issue_number ?? null,
     author_name: member.name,
+    signers: [],
     canonical_url: canonical,
   } as unknown as Post;
   const mail = await renderIssueEmail(post, {

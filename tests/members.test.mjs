@@ -16,6 +16,7 @@ const { getCampaignForPost } = await import('../src/lib/server/campaigns.ts');
 const issues = await import('../src/pages/api/members/issues.ts');
 const subscribe = await import('../src/pages/api/members/subscribe.ts');
 const preview = await import('../src/pages/api/members/preview.ts');
+const feed = await import('../src/pages/api/members/feed.ts');
 const { renderIssueEmail } = await import('../src/lib/server/email/templates.ts');
 const db = getDb();
 after(async () => { await new Promise((r) => setTimeout(r, 150)); db.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -139,4 +140,46 @@ test('editing without `send` keeps a scheduled send and moves it with the date; 
   assert.match(html, /Escribe Óscar/);
   assert.match(html, /https:\/\/oscar\.akorda\.es\/media\/a\.png/);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM posts').get().n, before);
+});
+
+test('akorda texts carry their signers and show up only in the feed of who signs them', async () => {
+  const past = new Date(Date.now() - 3600_000).toISOString();
+  const write = async (title, signers) => {
+    const p = await posts.createPost({ title, body_md: 'Texto.' });
+    posts.setSigners(p.id, signers);
+    posts.setPublished(p.id, past);
+    return posts.getPost(p.id);
+  };
+  const both = await write('Escrito a cuatro manos', ['oscar', 'albert', 'temp', 'nadie']);
+  assert.deepEqual(both.signers, ['albert', 'oscar']); // solo socios activos, en orden de alta
+  assert.equal(both.author_name, 'Albert y Óscar');
+  const solo = await write('Solo de Óscar', ['oscar']);
+  const draft = await posts.createPost({ title: 'Borrador de Albert', body_md: 'x' });
+  posts.setSigners(draft.id, ['albert']);
+  const unsigned = await write('Sin firma', []);
+  assert.equal(unsigned.author_name, null);
+
+  const get = async (key) => {
+    const url = new URL('https://akorda.es/api/members/feed');
+    const res = await feed.GET({ url, request: new Request(url, { headers: key ? { authorization: `Bearer ${key}` } : {} }) });
+    return { status: res.status, data: await res.json() };
+  };
+  assert.equal((await get()).status, 401);
+  const mine = (await get(albert)).data.posts;
+  assert.deepEqual(mine.map((p) => p.title), ['Escrito a cuatro manos']);
+  assert.match(mine[0].url, new RegExp(`^https?://[^/]+/blog/${both.slug}$`));
+  assert.deepEqual(mine[0].coauthors, ['Óscar']);
+  const theirs = (await get(oscar)).data.posts.map((p) => p.title);
+  assert.deepEqual(theirs.sort(), ['Escrito a cuatro manos', 'Solo de Óscar']);
+
+  // Un texto de un socio no se puede firmar desde akorda: es suyo.
+  const member = db.prepare('SELECT id FROM posts WHERE author_slug IS NOT NULL LIMIT 1').get();
+  posts.setSigners(member.id, ['oscar']);
+  assert.deepEqual(posts.getPost(member.id).signers, []);
+
+  const { html } = await renderIssueEmail(both, { subject: 's', preheader: 'p' });
+  assert.match(html, /Escriben Albert y Óscar/);
+  assert.match(html, /— Albert y Óscar/);
+  assert.match((await renderIssueEmail(solo, { subject: 's', preheader: 'p' })).html, /Escribe Óscar/);
+  assert.match((await renderIssueEmail(unsigned, { subject: 's', preheader: 'p' })).html, /— akorda/);
 });

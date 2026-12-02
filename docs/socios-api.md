@@ -85,6 +85,32 @@ Respuesta común:
   "subscribers": 42 }   // suscriptores confirmados de la lista de akorda
 ```
 
+## Textos escritos en akorda
+
+Desde el editor de akorda (Ajustes → Firma) se elige quién firma cada texto: uno, otro o
+varios socios. Un texto nuevo sale marcado con todos; sin nadie marcado, firma akorda.
+
+Estos textos viven en `akorda.es/blog/<slug>`: allí se leen enteros y desde allí sale el
+correo. Las webs de los socios no los copian: los listan enlazando a akorda.
+
+`GET /api/members/feed?limit=50` devuelve los que firma el socio de la clave, ya
+publicados (los programados no salen hasta su fecha), del más nuevo al más antiguo:
+
+```json
+{ "ok": true,
+  "posts": [
+    { "slug": "…", "title": "…", "description": "…",
+      "url": "https://akorda.es/blog/…",
+      "published_at": "…", "updated_at": "…", "reading_minutes": 6,
+      "category": "emprender", "issue_number": 12,
+      "cover_url": "https://akorda.es/media/…", "cover_alt": "…",
+      "signed_by": "Albert y Óscar",   // tal y como firma el texto
+      "coauthors": ["Óscar"] }          // con quién lo firma, sin contar al socio de la clave
+  ] }
+```
+
+Los textos que escribe cada socio en su web no salen aquí: ya los tiene.
+
 ## Garantías que no se tocan
 
 - Cada texto sale como mucho una vez a cada suscriptor, y solo a direcciones confirmadas.

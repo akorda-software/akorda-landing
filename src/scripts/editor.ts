@@ -22,6 +22,8 @@ type Data = {
   cover_alt: string;
   category: string;
   tags: string;
+  signers: string[];
+  members: { slug: string; name: string }[];
   status: 'draft' | 'published';
   published_at: string | null;
   issue: string;
@@ -63,6 +65,14 @@ f.body.value = data.body_md;
 f.slug.value = data.slug;
 f.category.value = data.category;
 f.tags.value = data.tags;
+const signerBoxes = Array.from(document.querySelectorAll<HTMLInputElement>('#f-signers input[type=checkbox]'));
+signerBoxes.forEach((box) => (box.checked = data.signers.includes(box.value)));
+const chosenSigners = () => signerBoxes.filter((b) => b.checked).map((b) => b.value);
+/** «Albert», «Albert y Óscar»; sin nadie, akorda. */
+function signature() {
+  const names = data.members.filter((m) => chosenSigners().includes(m.slug)).map((m) => m.name);
+  return names.length < 2 ? (names[0] ?? 'akorda') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+}
 f.coverAlt.value = data.cover_alt;
 
 /* ------------------------------ API ------------------------------ */
@@ -129,6 +139,7 @@ function payload() {
     cover_alt: f.coverAlt.value.trim(),
     category: f.category.value,
     tags: f.tags.value,
+    ...(signerBoxes.length ? { signers: chosenSigners() } : {}),
   };
 }
 
@@ -177,6 +188,12 @@ function markDirty() {
 
 [f.title, f.description, f.body, f.slug, f.tags, f.coverAlt].forEach((el) => el.addEventListener('input', markDirty));
 f.category.addEventListener('change', markDirty);
+signerBoxes.forEach((box) =>
+  box.addEventListener('change', () => {
+    markDirty();
+    void refreshPreview();
+  }),
+);
 
 window.addEventListener('beforeunload', (e) => {
   if (dirty || saving) e.preventDefault();
@@ -209,7 +226,7 @@ async function refreshPreview() {
     const res = await api('preview', { markdown: f.body.value });
     if (seq !== previewSeq) return;
     $('pv-body').innerHTML = res.html;
-    $('pv-meta').textContent = [data.issue, `${res.minutes} min de lectura`].filter(Boolean).join(' · ');
+    $('pv-meta').textContent = [signature(), data.issue, `${res.minutes} min de lectura`].filter(Boolean).join(' · ');
     $('ed-count').textContent = `${res.words.toLocaleString('es-ES')} palabras · ${res.minutes} min`;
   } catch {
     /* preview is best-effort */
