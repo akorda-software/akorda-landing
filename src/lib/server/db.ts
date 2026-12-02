@@ -132,6 +132,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE posts ADD COLUMN member_ref TEXT;
   CREATE UNIQUE INDEX posts_member_ref ON posts(author_slug, member_ref) WHERE member_ref IS NOT NULL;
   `,
+  // 5 — la lista de suscriptores del panel se pagina por fecha de alta (también filtrada por estado)
+  `
+  CREATE INDEX subscribers_created_idx ON subscribers(created_at, id);
+  CREATE INDEX subscribers_status_created_idx ON subscribers(status, created_at, id);
+  `,
 ];
 
 type Globals = { __akordaDb?: DatabaseSync; __akordaSchema?: number };

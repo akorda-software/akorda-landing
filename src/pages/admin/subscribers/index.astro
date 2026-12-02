@@ -43,9 +43,21 @@ if (Astro.request.method === 'POST') {
 
 const status = Astro.url.searchParams.get('status') ?? '';
 const q = Astro.url.searchParams.get('q') ?? '';
-const page = Math.max(1, Number(Astro.url.searchParams.get('p') ?? 1));
-const perPage = 100;
-const { total, rows } = subs.listSubscribers({ status: status || undefined, q: q || undefined, limit: perPage, offset: (page - 1) * perPage });
+// Paginado en el servidor: nunca se cargan más de `perPage` filas, haya los que haya.
+const PAGE_SIZES = [20, 50, 100];
+const DEFAULT_SIZE = PAGE_SIZES[0];
+const asked = Number(Astro.url.searchParams.get('n'));
+const perPage = PAGE_SIZES.includes(asked) ? asked : DEFAULT_SIZE;
+const askedPage = Math.floor(Number(Astro.url.searchParams.get('p')));
+let page = Number.isFinite(askedPage) && askedPage > 1 ? askedPage : 1;
+const filter = { status: status || undefined, q: q || undefined, limit: perPage };
+let { total, rows } = subs.listSubscribers({ ...filter, offset: (page - 1) * perPage });
+const pages = Math.max(1, Math.ceil(total / perPage));
+if (page > pages) {
+  // Una página que ya no existe (p. ej. tras borrar o cambiar el tamaño): la última.
+  page = pages;
+  ({ total, rows } = subs.listSubscribers({ ...filter, offset: (page - 1) * perPage }));
+}
 const s = subs.stats();
 
 const tabs = [
@@ -57,16 +69,24 @@ const tabs = [
   { key: 'complained', label: 'Spam', n: s.complained },
 ];
 
+const fmt = (n: number) => n.toLocaleString('es-ES');
+
 const tone: Record<string, string> = { active: 'ok', pending: 'warn', unsubscribed: 'muted', bounced: 'bad', complained: 'bad' };
 const label: Record<string, string> = { active: 'Activo', pending: 'Sin confirmar', unsubscribed: 'Baja', bounced: 'Rebote', complained: 'Spam' };
-const qs = (o: Record<string, string | number>) => '?' + new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '' && v !== 1).map(([k, v]) => [k, String(v)])).toString();
+const defaults: Record<string, string | number> = { status: '', q: '', p: 1, n: DEFAULT_SIZE };
+/** Enlace a esta lista con otros filtros; lo que vale por defecto no se escribe en la URL. */
+const qs = (o: Record<string, string | number>) => {
+  const all = { status, q, n: perPage, ...o };
+  const params = Object.entries(all).filter(([k, v]) => v !== '' && v !== defaults[k]);
+  return params.length ? '?' + new URLSearchParams(params.map(([k, v]) => [k, String(v)])).toString() : '?';
+};
 ---
 
 <AdminLayout title="Suscriptores">
   <header class="head">
     <div>
       <h1 class="a-title">Suscriptores</h1>
-      <p class="a-sub">{s.active} activos. Solo reciben la newsletter quienes confirmaron su email.</p>
+      <p class="a-sub">{fmt(s.active)} activos. Solo reciben la newsletter quienes confirmaron su email.</p>
     </div>
     <a class="a-btn" href="/admin/subscribers/export.csv">Exportar CSV</a>
   </header>
@@ -75,14 +95,15 @@ const qs = (o: Record<string, string | number>) => '?' + new URLSearchParams(Obj
 
   <nav class="tabs">
     {tabs.map((t) => (
-      <a href={qs({ status: t.key, q })} aria-current={status === t.key ? 'page' : undefined}>
-        {t.label} <span class="mono">{t.n}</span>
+      <a href={qs({ status: t.key })} aria-current={status === t.key ? 'page' : undefined}>
+        {t.label} <span class="mono">{fmt(t.n)}</span>
       </a>
     ))}
   </nav>
 
   <form class="search" method="get">
     {status && <input type="hidden" name="status" value={status} />}
+    {perPage !== DEFAULT_SIZE && <input type="hidden" name="n" value={perPage} />}
     <input class="a-input" type="search" name="q" value={q} placeholder="Buscar por email o nombre" />
   </form>
 
@@ -119,11 +140,41 @@ const qs = (o: Record<string, string | number>) => '?' + new URLSearchParams(Obj
     </div>
   )}
 
-  {total > perPage && (
-    <nav class="pager">
-      {page > 1 && <a class="a-btn" href={qs({ status, q, p: page - 1 })}>← Anteriores</a>}
-      <span class="mono">{(page - 1) * perPage + 1}–{Math.min(total, page * perPage)} de {total}</span>
-      {page * perPage < total && <a class="a-btn" href={qs({ status, q, p: page + 1 })}>Siguientes →</a>}
+  {total > DEFAULT_SIZE && (
+    <nav class="pager" aria-label="Páginas">
+      <div class="pager__nav">
+        {page > 1 ? (
+          <>
+            <a class="a-btn" href={qs({ p: 1 })} aria-label="Primera página">«</a>
+            <a class="a-btn" href={qs({ p: page - 1 })}>← Anteriores</a>
+          </>
+        ) : (
+          <>
+            <span class="a-btn" aria-disabled="true">«</span>
+            <span class="a-btn" aria-disabled="true">← Anteriores</span>
+          </>
+        )}
+        <span class="pager__where mono">
+          Página {fmt(page)} de {fmt(pages)} · {fmt((page - 1) * perPage + 1)}–{fmt(Math.min(total, page * perPage))} de {fmt(total)}
+        </span>
+        {page < pages ? (
+          <>
+            <a class="a-btn" href={qs({ p: page + 1 })}>Siguientes →</a>
+            <a class="a-btn" href={qs({ p: pages })} aria-label="Última página">»</a>
+          </>
+        ) : (
+          <>
+            <span class="a-btn" aria-disabled="true">Siguientes →</span>
+            <span class="a-btn" aria-disabled="true">»</span>
+          </>
+        )}
+      </div>
+      <div class="pager__size">
+        Por página
+        {PAGE_SIZES.map((n) => (
+          <a href={qs({ n, p: 1 })} aria-current={n === perPage ? 'true' : undefined} class="mono">{n}</a>
+        ))}
+      </div>
     </nav>
   )}
 
@@ -255,11 +306,52 @@ const qs = (o: Record<string, string | number>) => '?' + new URLSearchParams(Obj
 
   .pager {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
-    justify-content: center;
+    justify-content: space-between;
+    gap: 12px 20px;
     margin-top: 20px;
     color: var(--ink-faint);
+  }
+
+  .pager__nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pager__nav .a-btn {
+    padding: 5px 11px;
+    font-size: 0.82rem;
+  }
+
+  .pager__nav [aria-disabled='true'] {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .pager__where {
+    padding: 0 6px;
+    font-size: 0.82rem;
+  }
+
+  .pager__size {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+  }
+
+  .pager__size a {
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--ink-faint);
+  }
+
+  .pager__size a[aria-current='true'] {
+    background: var(--ink);
+    color: var(--paper);
   }
 
   .tools {

@@ -250,3 +250,18 @@ test('an issue whose first block alone exceeds the budget still fits', async () 
   assert.ok(mail.html.includes('Seguir leyendo'));
   assert.ok(mail.html.includes(UNSUB_PLACEHOLDER));
 });
+
+test('the admin subscriber list pages in stable order without loading everyone', () => {
+  const db = getDb();
+  const insert = db.prepare(`INSERT INTO subscribers (email, status, token, source, created_at) VALUES (?, 'active', ?, 'paging-test', ?)`);
+  for (let i = 0; i < 45; i++) insert.run(`paging-${i}@example.org`, `paging-token-${i}`, '2026-01-01T00:00:00.000Z');
+  const seen = new Set();
+  for (let page = 0; page < 3; page++) {
+    const { total, rows } = subs.listSubscribers({ q: 'paging-', limit: 20, offset: page * 20 });
+    assert.equal(total, 45);
+    assert.equal(rows.length, page < 2 ? 20 : 5);
+    for (const r of rows) seen.add(r.id);
+  }
+  assert.equal(seen.size, 45, 'same created_at must not repeat or skip rows across pages');
+  db.prepare(`DELETE FROM subscribers WHERE source = 'paging-test'`).run();
+});

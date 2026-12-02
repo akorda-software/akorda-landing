@@ -124,7 +124,7 @@ export function listSubscribers(opts: { status?: string; q?: string; limit?: num
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = (getDb().prepare(`SELECT COUNT(*) AS n FROM subscribers ${clause}`).get(...params) as { n: number }).n;
   const rows = getDb()
-    .prepare(`SELECT * FROM subscribers ${clause} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+    .prepare(`SELECT * FROM subscribers ${clause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`)
     .all(...params, opts.limit ?? 100, opts.offset ?? 0) as Subscriber[];
   return { total, rows };
 }
