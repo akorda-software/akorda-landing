@@ -61,9 +61,14 @@ limita a 300 altas por hora y socio.
 - Los enlaces e imágenes relativos del Markdown (`/media/…`) se reescriben contra la web
   del socio.
 - `send: true` programa el envío para `published_at`. Si ya había uno programado, se
-  reprograma; si ya salió, **no se repite** (respuesta con `warning`). `send: false`
-  cancela un envío que aún no ha empezado.
+  reprograma; si ya salió, **no se repite** (respuesta con `warning`).
+- `send: false` cancela un envío que aún no ha empezado.
+- Sin `send` es una edición: no crea ni cancela envíos; si había uno programado, lo mueve
+  a la nueva `published_at`.
 - Mientras un envío está en marcha, el texto queda congelado: `409`.
+
+`POST /api/members/preview` recibe el mismo JSON y devuelve el HTML del correo tal y como
+lo enviaría akorda, sin guardar nada.
 
 `GET /api/members/issues?ref=17` devuelve el estado del texto y de su envío.
 
@@ -83,4 +88,4 @@ Respuesta común:
 - Cada texto sale como mucho una vez a cada suscriptor, y solo a direcciones confirmadas.
   Las campañas de los socios usan la misma maquinaria que las propias (`campaigns.ts`).
 - El admin de akorda ve los textos de los socios en solo lectura: se editan en su web.
-  Sí puede cancelar un envío desde el escritorio en una emergencia.
+  Sí puede cancelar un envío desde el escritorio en una emergencia, y mandarse una prueba.

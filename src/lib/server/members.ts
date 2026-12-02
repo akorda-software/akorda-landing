@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
+import { categorySlugs } from '../categories';
 import { getDb, now } from './db';
+import type { PostInput } from './posts';
 
 /**
  * Socios de akorda: cada uno publica en su web y desde allí pide a akorda que
@@ -84,4 +86,38 @@ export function absolutize(md: string, base: string): string {
     .replace(/(\]\()(\/(?!\/)[^)\s]*)/g, (_, open, path) => open + abs(path))
     .replace(/(^\[[^\]]+\]:\s*)(\/(?!\/)\S*)/gm, (_, open, path) => open + abs(path))
     .replace(/((?:src|href)=["'])(\/(?!\/)[^"']*)/g, (_, open, path) => open + abs(path));
+}
+
+export const REF_RE = /^[A-Za-z0-9_.:-]{1,80}$/;
+
+type Parsed = { ok: true; ref: string; canonical: string; at: string; input: PostInput } | { ok: false; error: string };
+
+/** Valida y normaliza un texto que llega de la web de un socio (lo comparten `issues` y `preview`). */
+export function parseIssue(member: Member, b: Record<string, any>): Parsed {
+  const ref = String(b.ref ?? '');
+  const title = String(b.title ?? '').trim();
+  const bodyMd = String(b.body_md ?? '');
+  const canonical = String(b.url ?? '');
+  if (!REF_RE.test(ref)) return { ok: false, error: 'Referencia no válida.' };
+  if (!title || !bodyMd.trim()) return { ok: false, error: 'Al texto le falta título o cuerpo.' };
+  if (!belongsTo(member, canonical)) return { ok: false, error: `La URL tiene que ser de ${member.site_url}.` };
+  const d = b.published_at ? new Date(String(b.published_at)) : new Date();
+  if (Number.isNaN(d.valueOf())) return { ok: false, error: 'Fecha de publicación no válida.' };
+  const cover = String(b.cover_url ?? '').trim();
+  return {
+    ok: true,
+    ref,
+    canonical,
+    at: d.toISOString(),
+    input: {
+      title: title.slice(0, 200),
+      slug: String(b.slug ?? '').trim() || undefined,
+      description: String(b.description ?? '').trim().slice(0, 400),
+      body_md: absolutize(bodyMd, member.site_url),
+      cover_url: cover ? new URL(cover, member.site_url).href : null,
+      cover_alt: String(b.cover_alt ?? '').trim() || null,
+      category: (categorySlugs as readonly string[]).includes(b.category) ? b.category : 'desarrollo',
+      tags: Array.isArray(b.tags) ? b.tags.map(String).slice(0, 12) : [],
+    },
+  };
 }

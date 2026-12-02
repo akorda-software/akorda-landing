@@ -15,6 +15,7 @@ const posts = await import('../src/lib/server/posts.ts');
 const { getCampaignForPost } = await import('../src/lib/server/campaigns.ts');
 const issues = await import('../src/pages/api/members/issues.ts');
 const subscribe = await import('../src/pages/api/members/subscribe.ts');
+const preview = await import('../src/pages/api/members/preview.ts');
 const { renderIssueEmail } = await import('../src/lib/server/email/templates.ts');
 const db = getDb();
 after(async () => { await new Promise((r) => setTimeout(r, 150)); db.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -121,4 +122,21 @@ test('members subscribe people into the single akorda list, tagged with their so
   assert.equal(row.source, 'oscar:/newsletter');
   assert.equal((await call(subscribe.POST, oscar, { body: { email: 'nope' } })).status, 400);
   assert.equal((await call(subscribe.POST, undefined, { body: { email: 'a@b.org' } })).status, 401);
+});
+
+test('editing without `send` keeps a scheduled send and moves it with the date; preview saves nothing', async () => {
+  const at = new Date(Date.now() + 2 * 86400_000).toISOString();
+  await call(issues.POST, oscar, { body: issue({ ref: 'edit', url: 'https://oscar.akorda.es/blog/edit', send: true }) });
+  const { data } = await call(issues.POST, oscar, { body: issue({ ref: 'edit', url: 'https://oscar.akorda.es/blog/edit', title: 'Editado', published_at: at }) });
+  assert.equal(data.campaign.status, 'scheduled');
+  assert.equal(data.campaign.scheduled_at, at);
+
+  const before = db.prepare('SELECT COUNT(*) AS n FROM posts').get().n;
+  const url = new URL('https://akorda.es/api/members/preview');
+  const res = await preview.POST({ url, request: new Request(url, { method: 'POST', headers: { authorization: `Bearer ${oscar}` }, body: JSON.stringify(issue({ ref: 'nuevo', url: 'https://oscar.akorda.es/blog/nuevo' })) }) });
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /Escribe Óscar/);
+  assert.match(html, /https:\/\/oscar\.akorda\.es\/media\/a\.png/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM posts').get().n, before);
 });

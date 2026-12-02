@@ -1,8 +1,7 @@
 import type { APIRoute } from 'astro';
-import { categorySlugs } from '../../../lib/categories';
 import { cancelCampaign, getCampaignForPost, rescheduleCampaign, scheduleCampaign } from '../../../lib/server/campaigns';
 import { tx } from '../../../lib/server/db';
-import { absolutize, belongsTo, memberFromRequest, type Member } from '../../../lib/server/members';
+import { memberFromRequest, parseIssue, REF_RE, type Member } from '../../../lib/server/members';
 import * as posts from '../../../lib/server/posts';
 import { boundedBody } from '../../../lib/server/request-body';
 
@@ -11,7 +10,8 @@ export const prerender = false;
 /*
  * Textos de los socios. Cada socio publica en su web y manda aquí el texto:
  *
- *   POST   /api/members/issues        crea o actualiza; `send: true` lo envía por la newsletter
+ *   POST   /api/members/issues        crea o actualiza; `send: true` lo envía por la newsletter,
+ *                                      `send: false` cancela un envío programado y sin `send` no lo toca
  *   GET    /api/members/issues?ref=…  estado del texto y de su envío
  *   DELETE /api/members/issues?ref=…  lo retira del blog de akorda (y cancela un envío programado)
  *
@@ -21,17 +21,11 @@ export const prerender = false;
  */
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
-const REF_RE = /^[A-Za-z0-9_.:-]{1,80}$/;
 
 function authed(request: Request): Member | Response {
   return memberFromRequest(request) ?? json({ ok: false, error: 'Clave no válida.' }, 401);
 }
 
-function parseDate(raw: unknown): string | null {
-  if (!raw) return new Date().toISOString();
-  const d = new Date(String(raw));
-  return Number.isNaN(d.valueOf()) ? null : d.toISOString();
-}
 
 function status(post: posts.Post | undefined) {
   if (!post) return { ok: true, post: null, campaign: null };
@@ -59,27 +53,9 @@ export const POST: APIRoute = async ({ request }) => {
   const b = (await payload.json().catch(() => null)) as Record<string, any> | null;
   if (!b) return json({ ok: false, error: 'JSON no válido.' }, 400);
 
-  const ref = String(b.ref ?? '');
-  const title = String(b.title ?? '').trim();
-  const bodyMd = String(b.body_md ?? '');
-  const canonical = String(b.url ?? '');
-  if (!REF_RE.test(ref)) return json({ ok: false, error: 'Referencia no válida.' }, 400);
-  if (!title || !bodyMd.trim()) return json({ ok: false, error: 'Al texto le falta título o cuerpo.' }, 400);
-  if (!belongsTo(member, canonical)) return json({ ok: false, error: `La URL tiene que ser de ${member.site_url}.` }, 400);
-  const at = parseDate(b.published_at);
-  if (!at) return json({ ok: false, error: 'Fecha de publicación no válida.' }, 400);
-
-  const cover = String(b.cover_url ?? '').trim();
-  const input: posts.PostInput = {
-    title: title.slice(0, 200),
-    slug: String(b.slug ?? '').trim() || undefined,
-    description: String(b.description ?? '').trim().slice(0, 400),
-    body_md: absolutize(bodyMd, member.site_url),
-    cover_url: cover ? new URL(cover, member.site_url).href : null,
-    cover_alt: String(b.cover_alt ?? '').trim() || null,
-    category: categorySlugs.includes(b.category) ? b.category : 'desarrollo',
-    tags: Array.isArray(b.tags) ? b.tags.map(String).slice(0, 12) : [],
-  };
+  const parsed = parseIssue(member, b);
+  if (!parsed.ok) return json({ ok: false, error: parsed.error }, 400);
+  const { ref, canonical, at, input } = parsed;
 
   // Un envío en marcha congela el texto: lo que ya ha salido no se cambia a medias.
   const before = posts.getByMemberRef(member.slug, ref);
@@ -95,14 +71,17 @@ export const POST: APIRoute = async ({ request }) => {
       const firstPublish = !post.published_at || post.published_at > at;
       posts.setPublished(post.id, firstPublish || existing?.status === 'scheduled' ? at : post.published_at);
 
-      const subject = String(b.subject || title).slice(0, 200);
+      const subject = String(b.subject || input.title).slice(0, 200);
       const preheader = String(b.preheader ?? input.description ?? '').slice(0, 200);
       if (b.send === true) {
         if (existing && existing.status !== 'scheduled') return { warning: 'Este texto ya se envió; no se repite.' };
         if (existing) rescheduleCampaign(post.id, at, subject, preheader);
         else scheduleCampaign(post.id, { subject, preheader, at });
+      } else if (b.send === false) {
+        if (existing?.status === 'scheduled') cancelCampaign(existing.id);
       } else if (existing?.status === 'scheduled') {
-        cancelCampaign(existing.id);
+        // Sin `send`: es una edición. El envío programado sigue, alineado con la fecha.
+        rescheduleCampaign(post.id, at, subject, preheader);
       }
       return {};
     });
